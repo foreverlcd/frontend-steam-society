@@ -1,9 +1,16 @@
 "use client";
 
 import Link from "next/link";
-import { useState, type FormEvent, type ReactNode } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from "react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { PasswordField } from "@/components/ui/password-field";
 import { TextField } from "@/components/ui/text-field";
 import { getErrorMessage } from "@/lib/api/errors";
 import type { PublicRole } from "@/lib/api/types";
@@ -44,15 +51,44 @@ export function RegisterForm() {
   const [email, setEmail] = useState("");
   const [birthDate, setBirthDate] = useState("");
   const [password, setPassword] = useState("");
-  const [confirmPassword, setConfirmPassword] = useState("");
   const [acceptTerms, setAcceptTerms] = useState(false);
   const [guardianConsent, setGuardianConsent] = useState(false);
   const [guardianEmail, setGuardianEmail] = useState("");
+  const [step, setStep] = useState<1 | 2>(1);
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const movedStep = useRef(false);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
   const maxBirthDate = todayIsoDate();
   const askGuardian = needsGuardianConsent(birthDate, maxBirthDate);
+
+  useEffect(() => {
+    if (movedStep.current) headingRef.current?.focus();
+  }, [step]);
+
+  function goToStep(next: 1 | 2) {
+    movedStep.current = true;
+    setError(null);
+    setStep(next);
+  }
+
+  function handleContinue(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setError(null);
+
+    if (!birthDate) {
+      setError("Ingresa tu fecha de nacimiento.");
+      return;
+    }
+
+    if (birthDate > maxBirthDate) {
+      setError("La fecha de nacimiento no puede estar en el futuro.");
+      return;
+    }
+
+    goToStep(2);
+  }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -65,23 +101,8 @@ export function RegisterForm() {
       return;
     }
 
-    if (!birthDate) {
-      setError("Ingresa tu fecha de nacimiento.");
-      return;
-    }
-
-    if (birthDate > maxBirthDate) {
-      setError("La fecha de nacimiento no puede estar en el futuro.");
-      return;
-    }
-
     if (password.length < 12) {
       setError("La contraseña debe tener al menos 12 caracteres.");
-      return;
-    }
-
-    if (password !== confirmPassword) {
-      setError("Las contraseñas no coinciden.");
       return;
     }
 
@@ -137,40 +158,83 @@ export function RegisterForm() {
     }
   }
 
+  const stepTitle = step === 1 ? "Cuéntanos quién eres" : "Crea tu cuenta";
+
+  const header = (
+    <div className="space-y-1">
+      <p className="text-muted text-xs font-medium" aria-live="polite">
+        Paso {step} de 2
+      </p>
+      <h2
+        ref={headingRef}
+        tabIndex={-1}
+        className="text-ink text-lg font-semibold outline-none"
+      >
+        {stepTitle}
+      </h2>
+    </div>
+  );
+
+  if (step === 1) {
+    return (
+      <form onSubmit={handleContinue} className="space-y-5" noValidate>
+        {header}
+        <fieldset className="space-y-2">
+          <legend className="text-ink text-sm font-medium">Quiero...</legend>
+          <div className="grid gap-2 sm:grid-cols-2">
+            {ROLE_OPTIONS.map((option) => (
+              <label
+                key={option.value}
+                className={cn(
+                  "focus-within:ring-brand-500/30 cursor-pointer rounded-xl border p-3 transition focus-within:ring-2",
+                  role === option.value
+                    ? "border-brand-500 bg-brand-50 ring-brand-500/20 ring-2"
+                    : "border-line hover:border-brand-300 bg-white",
+                )}
+              >
+                <input
+                  type="radio"
+                  name="role"
+                  value={option.value}
+                  checked={role === option.value}
+                  onChange={() => setRole(option.value)}
+                  className="sr-only"
+                />
+                <span className="text-ink block text-sm font-semibold">
+                  {option.label}
+                </span>
+                <span className="text-muted mt-0.5 block text-xs">
+                  {option.description}
+                </span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+
+        <TextField
+          id="birthDate"
+          label="Fecha de nacimiento"
+          type="date"
+          autoComplete="bday"
+          max={maxBirthDate}
+          hint="La usamos para saber si necesitamos la autorización de un adulto."
+          value={birthDate}
+          onChange={(event) => setBirthDate(event.target.value)}
+          required
+        />
+
+        {error ? <Alert tone="error">{error}</Alert> : null}
+
+        <Button type="submit" size="lg" className="w-full">
+          Continuar
+        </Button>
+      </form>
+    );
+  }
+
   return (
     <form onSubmit={handleSubmit} className="space-y-5" noValidate>
-      <fieldset className="space-y-2">
-        <legend className="text-ink text-sm font-medium">Quiero...</legend>
-        <div className="grid gap-2 sm:grid-cols-2">
-          {ROLE_OPTIONS.map((option) => (
-            <label
-              key={option.value}
-              className={cn(
-                "focus-within:ring-brand-500/30 cursor-pointer rounded-xl border p-3 transition focus-within:ring-2",
-                role === option.value
-                  ? "border-brand-500 bg-brand-50 ring-brand-500/20 ring-2"
-                  : "border-line hover:border-brand-300 bg-white",
-              )}
-            >
-              <input
-                type="radio"
-                name="role"
-                value={option.value}
-                checked={role === option.value}
-                onChange={() => setRole(option.value)}
-                className="sr-only"
-              />
-              <span className="text-ink block text-sm font-semibold">
-                {option.label}
-              </span>
-              <span className="text-muted mt-0.5 block text-xs">
-                {option.description}
-              </span>
-            </label>
-          ))}
-        </div>
-      </fieldset>
-
+      {header}
       <div className="grid gap-4 sm:grid-cols-2">
         <TextField
           id="firstName"
@@ -200,38 +264,15 @@ export function RegisterForm() {
         required
       />
 
-      <TextField
-        id="birthDate"
-        label="Fecha de nacimiento"
-        type="date"
-        autoComplete="bday"
-        max={maxBirthDate}
-        value={birthDate}
-        onChange={(event) => setBirthDate(event.target.value)}
+      <PasswordField
+        id="password"
+        label="Contraseña"
+        autoComplete="new-password"
+        hint="Mínimo 12 caracteres. Puedes pegarla desde tu gestor de contraseñas."
+        value={password}
+        onChange={(event) => setPassword(event.target.value)}
         required
       />
-
-      <div className="grid gap-4 sm:grid-cols-2">
-        <TextField
-          id="password"
-          label="Contraseña"
-          type="password"
-          autoComplete="new-password"
-          hint="Mínimo 12 caracteres."
-          value={password}
-          onChange={(event) => setPassword(event.target.value)}
-          required
-        />
-        <TextField
-          id="confirmPassword"
-          label="Repite la contraseña"
-          type="password"
-          autoComplete="new-password"
-          value={confirmPassword}
-          onChange={(event) => setConfirmPassword(event.target.value)}
-          required
-        />
-      </div>
 
       {askGuardian ? (
         <TextField
@@ -240,7 +281,7 @@ export function RegisterForm() {
           type="email"
           autoComplete="off"
           inputMode="email"
-          hint="Le enviaremos un enlace para que autorice tu cuenta. Hasta entonces no podrás reservar sesiones."
+          hint="Como tienes menos de 14 años, necesitamos que un adulto de confianza autorice tu cuenta. Le enviaremos un enlace con un solo clic. Hasta entonces no podrás reservar sesiones."
           value={guardianEmail}
           onChange={(event) => setGuardianEmail(event.target.value)}
           required
@@ -271,9 +312,21 @@ export function RegisterForm() {
 
       {error ? <Alert tone="error">{error}</Alert> : null}
 
-      <Button type="submit" size="lg" className="w-full" loading={submitting}>
-        Crear cuenta
-      </Button>
+      <div className="flex flex-col-reverse gap-3 sm:flex-row">
+        <Button
+          type="button"
+          variant="secondary"
+          size="lg"
+          className="sm:w-auto"
+          onClick={() => goToStep(1)}
+          disabled={submitting}
+        >
+          Volver
+        </Button>
+        <Button type="submit" size="lg" className="flex-1" loading={submitting}>
+          Crear cuenta
+        </Button>
+      </div>
     </form>
   );
 }
