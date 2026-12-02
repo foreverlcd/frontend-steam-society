@@ -7,6 +7,7 @@ import { Badge, type BadgeTone } from "@/components/ui/badge";
 import { Spinner } from "@/components/ui/spinner";
 import { listBookings } from "@/lib/api/bookings";
 import { getErrorMessage, isUnauthorized } from "@/lib/api/errors";
+import { getOnboarding } from "@/lib/api/onboarding";
 import { getProfile, type MentorProfile } from "@/lib/api/profiles";
 import { getAvailability, listOfferings } from "@/lib/api/scheduling";
 import { useAuth } from "@/lib/auth/auth-context";
@@ -16,7 +17,9 @@ interface ActivationState {
   profile: MentorProfile | null;
   hasActiveOffering: boolean;
   hasAvailability: boolean;
+  profileComplete: boolean;
   pendingRequests: number;
+  pendingRequestsCapped: boolean;
 }
 
 type Status = "loading" | "ready" | "error";
@@ -32,14 +35,32 @@ const REVIEW_BADGES: Record<
   suspended: { label: "Suspendido", tone: "danger" },
 };
 
-export function isProfileComplete(profile: MentorProfile | null): boolean {
-  return Boolean(
-    profile &&
-    profile.headline?.trim() &&
-    profile.bio?.trim() &&
-    profile.areas.length > 0 &&
-    profile.languages.length > 0,
-  );
+const REQUESTS_PAGE_SIZE = 50;
+const REQUESTS_MAX_PAGES = 4;
+
+/** Counts pending requests across pages; `capped` when more remain. */
+export async function countPendingRequests(
+  signal: AbortSignal,
+): Promise<{ count: number; capped: boolean }> {
+  let count = 0;
+  let cursor: string | undefined;
+
+  for (let page = 0; page < REQUESTS_MAX_PAGES; page += 1) {
+    const response = await listBookings(
+      { status: "requested", limit: REQUESTS_PAGE_SIZE, cursor },
+      signal,
+    );
+
+    count += response.items.length;
+
+    if (!response.nextCursor) {
+      return { count, capped: false };
+    }
+
+    cursor = response.nextCursor;
+  }
+
+  return { count, capped: true };
 }
 
 export function MentorChecklist() {
@@ -61,23 +82,28 @@ export function MentorChecklist() {
       getProfile(signal),
       listOfferings(signal),
       getAvailability(signal),
-      listBookings({ status: "requested", limit: 20 }, signal),
+      getOnboarding(signal),
+      countPendingRequests(signal),
     ])
-      .then(([profileResponse, offerings, availability, requests]) => {
-        if (signal.aborted) {
-          return;
-        }
+      .then(
+        ([profileResponse, offerings, availability, onboarding, requests]) => {
+          if (signal.aborted) {
+            return;
+          }
 
-        setState({
-          profile: profileResponse.profile as MentorProfile | null,
-          hasActiveOffering: offerings.items.some(
-            (offering) => offering.active && !offering.archivedAt,
-          ),
-          hasAvailability: availability.rules.length > 0,
-          pendingRequests: requests.items.length,
-        });
-        setStatus("ready");
-      })
+          setState({
+            profile: profileResponse.profile as MentorProfile | null,
+            hasActiveOffering: offerings.items.some(
+              (offering) => offering.active && !offering.archivedAt,
+            ),
+            hasAvailability: availability.rules.length > 0,
+            profileComplete: onboarding.completion.complete,
+            pendingRequests: requests.count,
+            pendingRequestsCapped: requests.capped,
+          });
+          setStatus("ready");
+        },
+      )
       .catch((caught: unknown) => {
         if (signal.aborted) {
           return;
@@ -131,7 +157,7 @@ export function MentorChecklist() {
   const { profile } = state;
   const reviewStatus = profile?.status ?? "draft";
   const badge = REVIEW_BADGES[reviewStatus];
-  const profileDone = reviewStatus !== "draft" || isProfileComplete(profile);
+  const profileDone = state.profileComplete;
   const reviewDone = reviewStatus === "approved";
 
   const steps: Array<{
@@ -195,8 +221,9 @@ export function MentorChecklist() {
 
       {state.pendingRequests > 0 ? (
         <Alert tone="info" className="mt-4">
-          Tienes {state.pendingRequests}{" "}
-          {state.pendingRequests === 1
+          Tienes {state.pendingRequests}
+          {state.pendingRequestsCapped ? " o más" : ""}{" "}
+          {state.pendingRequests === 1 && !state.pendingRequestsCapped
             ? "solicitud por responder"
             : "solicitudes por responder"}
           .{" "}

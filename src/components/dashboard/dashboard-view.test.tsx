@@ -7,23 +7,37 @@ const mocks = vi.hoisted(() => ({
   refresh: vi.fn(),
   listBookings: vi.fn(),
   getProfile: vi.fn(),
+  getOnboarding: vi.fn(),
   listOfferings: vi.fn(),
   getAvailability: vi.fn(),
 }));
 
-vi.mock("@/lib/auth/auth-context", () => ({
-  useAuth: () => ({
-    user: {
+vi.mock("@/lib/auth/auth-context", () => {
+  const users = {
+    mentee: {
       id: "u1",
       email: "test@example.com",
-      role: mocks.role,
+      role: "mentee",
       status: "active",
       firstName: "Ana",
       lastName: null,
     },
-    refresh: mocks.refresh,
-  }),
-}));
+    mentor: {
+      id: "u2",
+      email: "test2@example.com",
+      role: "mentor",
+      status: "active",
+      firstName: "Ana",
+      lastName: null,
+    },
+  };
+
+  return {
+    // Stable references, like the real provider: a new user object per render
+    // would re-run the data effects.
+    useAuth: () => ({ user: users[mocks.role], refresh: mocks.refresh }),
+  };
+});
 
 vi.mock("@/components/onboarding/onboarding-card", () => ({
   OnboardingCard: () => null,
@@ -35,6 +49,10 @@ vi.mock("@/components/dashboard/recommendations-section", () => ({
 
 vi.mock("@/lib/api/bookings", () => ({
   listBookings: mocks.listBookings,
+}));
+
+vi.mock("@/lib/api/onboarding", () => ({
+  getOnboarding: mocks.getOnboarding,
 }));
 
 vi.mock("@/lib/api/profiles", () => ({
@@ -84,6 +102,9 @@ describe("DashboardView", () => {
     mocks.role = "mentee";
     mocks.listBookings.mockResolvedValue({ items: [], nextCursor: null });
     mocks.getProfile.mockResolvedValue(mentorProfile());
+    mocks.getOnboarding.mockResolvedValue({
+      completion: { complete: true, missing: [] },
+    });
     mocks.listOfferings.mockResolvedValue({ items: [] });
     mocks.getAvailability.mockResolvedValue({ timezone: "UTC", rules: [] });
   });
@@ -163,6 +184,49 @@ describe("DashboardView", () => {
       "(pendiente)",
     );
     expect(screen.queryByText(/por responder/)).not.toBeInTheDocument();
+  });
+
+  it("uses the server completion for the profile step", async () => {
+    mocks.role = "mentor";
+    mocks.getProfile.mockResolvedValue(mentorProfile({ status: "rejected" }));
+    mocks.getOnboarding.mockResolvedValue({
+      completion: { complete: false, missing: ["goals"] },
+    });
+
+    render(<DashboardView />);
+
+    const step = await screen.findByText("Completa tu perfil");
+    expect(step.textContent).toContain("(pendiente)");
+  });
+
+  it("finds the next session beyond the first page of bookings", async () => {
+    mocks.listBookings
+      .mockResolvedValueOnce({ items: [booking(600)], nextCursor: "c1" })
+      .mockResolvedValueOnce({
+        items: [{ ...booking(10), id: "b2" }],
+        nextCursor: null,
+      });
+
+    render(<DashboardView />);
+
+    expect(
+      await screen.findByRole("link", { name: "Entrar a la llamada" }),
+    ).toHaveAttribute("href", "/call/b2");
+    expect(mocks.listBookings).toHaveBeenCalledTimes(2);
+  });
+
+  it("counts pending requests across pages and flags a capped total", async () => {
+    mocks.role = "mentor";
+    mocks.listBookings.mockResolvedValue({
+      items: Array.from({ length: 50 }, (_, i) => ({ id: `r${i}` })),
+      nextCursor: "more",
+    });
+
+    render(<DashboardView />);
+
+    expect(
+      await screen.findByText(/200 o más solicitudes por responder/),
+    ).toBeInTheDocument();
   });
 
   it("shows the rejection reason and pending requests", async () => {

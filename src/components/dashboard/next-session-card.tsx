@@ -16,6 +16,10 @@ import { formatDateTime } from "@/lib/catalog/format";
 const CALL_OPENS_BEFORE_MS = 15 * 60_000;
 const CALL_CLOSES_AFTER_MS = 30 * 60_000;
 const TICK_MS = 30_000;
+// GET /bookings has no time filter and is ordered by id, so we walk the pages
+// (capped) and keep the earliest session still inside its call window.
+const PAGE_SIZE = 50;
+const MAX_PAGES = 5;
 
 type Status = "loading" | "ready" | "error";
 
@@ -37,6 +41,30 @@ export function pickNextSession(
     );
 
   return upcoming[0] ?? null;
+}
+
+export async function findNextSession(
+  signal: AbortSignal,
+): Promise<Booking | null> {
+  const found: Booking[] = [];
+  let cursor: string | undefined;
+
+  for (let page = 0; page < MAX_PAGES; page += 1) {
+    const response = await listBookings(
+      { status: "confirmed", limit: PAGE_SIZE, cursor },
+      signal,
+    );
+
+    found.push(...response.items);
+
+    if (!response.nextCursor) {
+      break;
+    }
+
+    cursor = response.nextCursor;
+  }
+
+  return pickNextSession(found, Date.now());
 }
 
 export function isCallOpen(booking: Booking, now: number): boolean {
@@ -96,14 +124,14 @@ export function NextSessionCard() {
 
     const controller = new AbortController();
 
-    void listBookings({ status: "confirmed", limit: 20 }, controller.signal)
-      .then((response) => {
+    void findNextSession(controller.signal)
+      .then((next) => {
         if (controller.signal.aborted) {
           return;
         }
 
         setNow(Date.now());
-        setBooking(pickNextSession(response.items, Date.now()));
+        setBooking(next);
         setStatus("ready");
       })
       .catch((caught: unknown) => {
