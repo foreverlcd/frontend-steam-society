@@ -22,19 +22,10 @@ import { getErrorMessage, isUnauthorized } from "@/lib/api/errors";
 import { getPaymentsConfig, startCheckout } from "@/lib/api/payments";
 import { useAuth } from "@/lib/auth/auth-context";
 import { formatDateTime } from "@/lib/catalog/format";
+import { bookingStatusLabel } from "@/lib/bookings/status";
+import { BookingTimeline } from "@/components/bookings/booking-timeline";
 
 type LoadStatus = "loading" | "ready" | "error";
-
-const STATUS_LABELS: Record<BookingStatus, string> = {
-  requested: "Solicitada",
-  awaiting_payment: "Pendiente de pago",
-  confirmed: "Confirmada",
-  declined: "Rechazada",
-  cancelled: "Cancelada",
-  expired: "Vencida",
-  completed: "Completada",
-  no_show: "No asistió",
-};
 
 const FILTERS: Array<{ value: BookingStatus | ""; label: string }> = [
   { value: "", label: "Todas" },
@@ -59,16 +50,6 @@ function statusTone(status: BookingStatus): BadgeTone {
   }
 
   return "neutral";
-}
-
-function statusLabel(booking: Booking): string {
-  if (booking.status === "no_show" && booking.noShowParty) {
-    return booking.noShowParty === "mentor"
-      ? "No asistió la mentora"
-      : "No asistió la mentorada";
-  }
-
-  return STATUS_LABELS[booking.status];
 }
 
 function paymentResult(): string | null {
@@ -475,7 +456,7 @@ export function BookingsView() {
                     {booking.offering.title}
                   </h2>
                   <Badge tone={statusTone(booking.status)}>
-                    {statusLabel(booking)}
+                    {bookingStatusLabel(booking.status, booking.noShowParty)}
                   </Badge>
                 </div>
                 <p className="text-muted mt-1 text-sm">
@@ -509,6 +490,12 @@ export function BookingsView() {
                 </div>
               ) : null}
             </div>
+
+            <BookingTimeline
+              status={booking.status}
+              expiresAt={booking.expiresAt}
+              className="mt-4"
+            />
 
             {booking.message ? (
               <p className="bg-canvas text-muted mt-3 rounded-xl px-3 py-2 text-sm">
