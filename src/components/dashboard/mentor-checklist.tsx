@@ -6,6 +6,7 @@ import { Alert } from "@/components/ui/alert";
 import { Badge, type BadgeTone } from "@/components/ui/badge";
 import { Spinner } from "@/components/ui/spinner";
 import { listBookings } from "@/lib/api/bookings";
+import { isApiError } from "@/lib/api/client";
 import { getErrorMessage, isUnauthorized } from "@/lib/api/errors";
 import { getOnboarding } from "@/lib/api/onboarding";
 import { getProfile, type MentorProfile } from "@/lib/api/profiles";
@@ -63,6 +64,20 @@ export async function countPendingRequests(
   return { count, capped: true };
 }
 
+async function withoutProfile<T, F>(
+  request: Promise<T>,
+  empty: F,
+): Promise<T | F> {
+  try {
+    return await request;
+  } catch (caught) {
+    if (isApiError(caught) && caught.code === "MENTOR_PROFILE_NOT_FOUND") {
+      return empty;
+    }
+    throw caught;
+  }
+}
+
 export function MentorChecklist() {
   const { user, refresh } = useAuth();
   const [state, setState] = useState<ActivationState | null>(null);
@@ -79,9 +94,11 @@ export function MentorChecklist() {
     const { signal } = controller;
 
     void Promise.all([
-      getProfile(signal),
-      listOfferings(signal),
-      getAvailability(signal),
+      // A new mentor has no profile yet: these calls answer 404
+      // MENTOR_PROFILE_NOT_FOUND, which just means "nothing done yet".
+      withoutProfile(getProfile(signal), { profile: null }),
+      withoutProfile(listOfferings(signal), { items: [] }),
+      withoutProfile(getAvailability(signal), { rules: [] }),
       getOnboarding(signal),
       countPendingRequests(signal),
     ])

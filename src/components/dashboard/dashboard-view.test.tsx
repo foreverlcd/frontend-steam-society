@@ -1,5 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { ApiError } from "@/lib/api/client";
 import { DashboardView } from "./dashboard-view";
 
 const mocks = vi.hoisted(() => ({
@@ -265,6 +266,27 @@ describe("DashboardView", () => {
     expect(await screen.findByText("Tu perfil está listo")).toBeInTheDocument();
     expect(screen.getByText("Aprobado")).toBeInTheDocument();
     expect(screen.queryByText(/\(pendiente\)/)).not.toBeInTheDocument();
+  });
+
+  it("shows the checklist to a new mentor without a profile yet", async () => {
+    mocks.role = "mentor";
+    const notFound = new ApiError(
+      404,
+      "MENTOR_PROFILE_NOT_FOUND",
+      "Mentor profile not found",
+    );
+    mocks.getProfile.mockRejectedValue(notFound);
+    mocks.listOfferings.mockRejectedValue(notFound);
+    mocks.getAvailability.mockRejectedValue(notFound);
+    mocks.getOnboarding.mockResolvedValue({
+      completion: { complete: false, missing: ["goals"] },
+    });
+
+    render(<DashboardView />);
+
+    const step = await screen.findByText("Completa tu perfil");
+    expect(step.textContent).toContain("(pendiente)");
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
   it("shows an error with retry when the checklist cannot load", async () => {
