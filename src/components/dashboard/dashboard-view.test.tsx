@@ -270,9 +270,14 @@ describe("DashboardView", () => {
 
   it("shows the checklist to a new mentor without a profile yet", async () => {
     mocks.role = "mentor";
-    mocks.getProfile.mockRejectedValue(
-      new ApiError(404, "MENTOR_PROFILE_NOT_FOUND", "Mentor profile not found"),
+    const notFound = new ApiError(
+      404,
+      "MENTOR_PROFILE_NOT_FOUND",
+      "Mentor profile not found",
     );
+    mocks.getProfile.mockRejectedValue(notFound);
+    mocks.listOfferings.mockRejectedValue(notFound);
+    mocks.getAvailability.mockRejectedValue(notFound);
     mocks.getOnboarding.mockResolvedValue({
       completion: { complete: false, missing: ["goals"] },
     });
