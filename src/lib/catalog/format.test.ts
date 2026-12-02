@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
+  areaToneIndex,
   formatAreas,
   formatDayHeading,
   formatLanguages,
   formatPrice,
+  initials,
   matchLabel,
   mentorDisplayName,
   priceLabel,
@@ -95,5 +97,21 @@ describe("priceLabel", () => {
       `Desde ${formatPrice({ isFree: false, priceMinor: 5000, currency: "PEN" })}`,
     );
     expect(label).toMatch(/^Desde S\//);
+  });
+});
+
+describe("avatar helpers", () => {
+  it("builds up to two initials and falls back to M", () => {
+    expect(initials("Daniela Ríos Paz")).toBe("DR");
+    expect(initials("ada")).toBe("A");
+    expect(initials("   ")).toBe("M");
+  });
+
+  it("gives the same area the same tone within the palette", () => {
+    const tone = areaToneIndex("Tecnología");
+
+    expect(areaToneIndex(" tecnología ")).toBe(tone);
+    expect(tone).toBeGreaterThanOrEqual(1);
+    expect(tone).toBeLessThanOrEqual(5);
   });
 });

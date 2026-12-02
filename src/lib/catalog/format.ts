@@ -96,3 +96,33 @@ export function priceLabel(offerings: RecommendationOffering[]): string {
 
   return `Desde ${formatPrice(lowest)}`;
 }
+
+export const COUNTRY_OPTIONS = [
+  { value: "PE", label: "Perú" },
+  { value: "CO", label: "Colombia" },
+  { value: "MX", label: "México" },
+  { value: "BR", label: "Brasil" },
+] as const;
+
+export const AREA_TONE_COUNT = 5;
+
+/** Stable 1-based tone index (matches `--color-area-N`) for an area name. */
+export function areaToneIndex(name: string): number {
+  let hash = 0;
+
+  for (const char of name.trim().toLowerCase()) {
+    hash = (hash * 31 + char.charCodeAt(0)) % 9973;
+  }
+
+  return (hash % AREA_TONE_COUNT) + 1;
+}
+
+export function initials(name: string): string {
+  const letters = name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part.charAt(0).toUpperCase());
+
+  return letters.join("") || "M";
+}

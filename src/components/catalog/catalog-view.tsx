@@ -3,7 +3,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { Alert } from "@/components/ui/alert";
-import { Badge } from "@/components/ui/badge";
 import { Button, buttonClassName } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -12,14 +11,17 @@ import {
   type CatalogMentor,
 } from "@/lib/api/catalog";
 import { getErrorMessage, isUnauthorized } from "@/lib/api/errors";
+import { getPaymentsConfig } from "@/lib/api/payments";
 import { getOnboarding, type OnboardingData } from "@/lib/api/onboarding";
 import { useAuth } from "@/lib/auth/auth-context";
 import {
-  formatAreas,
-  formatLanguages,
+  COUNTRY_OPTIONS,
+  areaToneIndex,
   formatPrice,
+  initials,
   mentorDisplayName,
 } from "@/lib/catalog/format";
+import { cn } from "@/lib/cn";
 
 interface Filters {
   q: string;
@@ -39,11 +41,31 @@ const EMPTY_FILTERS: Filters = {
   maxPrice: "",
 };
 
+const SEARCH_DEBOUNCE_MS = 400;
+const MAX_AREA_CHIPS = 2;
+
+// Static class names so Tailwind can see them (tokens: --color-area-N).
+const AREA_TONES = [
+  "bg-area-1 text-area-1-ink",
+  "bg-area-2 text-area-2-ink",
+  "bg-area-3 text-area-3-ink",
+  "bg-area-4 text-area-4-ink",
+  "bg-area-5 text-area-5-ink",
+];
+
+const SELECT_CLASS =
+  "border-line text-ink focus:border-brand-500 focus:ring-brand-500/10 min-h-11 w-full rounded-xl border bg-white px-3.5 py-2.5 text-sm shadow-sm transition outline-none focus:ring-4";
+
+function toneClass(name: string): string {
+  return AREA_TONES[areaToneIndex(name) - 1];
+}
+
 type LoadStatus = "loading" | "ready" | "error";
 
 export function CatalogView() {
   const { user, refresh } = useAuth();
-  const [draft, setDraft] = useState<Filters>(EMPTY_FILTERS);
+  const [qDraft, setQDraft] = useState("");
+  const [showPrices, setShowPrices] = useState(false);
   const [filters, setFilters] = useState<Filters>(EMPTY_FILTERS);
   const [items, setItems] = useState<CatalogMentor[]>([]);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
@@ -56,6 +78,36 @@ export function CatalogView() {
   const [recommendationCount, setRecommendationCount] = useState<number | null>(
     null,
   );
+
+  useEffect(() => {
+    const controller = new AbortController();
+
+    // Prices stay hidden until the API confirms payments are enabled.
+    void getPaymentsConfig(controller.signal)
+      .then((config) => {
+        if (!controller.signal.aborted) {
+          setShowPrices(config.enabled);
+        }
+      })
+      .catch(() => undefined);
+
+    return () => controller.abort();
+  }, []);
+
+  // Text search is applied after a short pause (or on Enter).
+  useEffect(() => {
+    if (qDraft === filters.q) {
+      return;
+    }
+
+    const timer = setTimeout(() => {
+      setFilters((current) => ({ ...current, q: qDraft }));
+      setStatus("loading");
+      setError(null);
+    }, SEARCH_DEBOUNCE_MS);
+
+    return () => clearTimeout(timer);
+  }, [qDraft, filters.q]);
 
   useEffect(() => {
     if (!user) {
@@ -115,18 +167,31 @@ export function CatalogView() {
     return () => controller.abort();
   }, [filters, refresh]);
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  const rootAreas = (options?.areas ?? []).filter(
+    (area) => area.parentId === null,
+  );
+  const hasActiveFilters =
+    qDraft !== "" ||
+    filters.areaId !== "" ||
+    filters.language !== "" ||
+    filters.country !== "" ||
+    filters.isFree ||
+    filters.maxPrice !== "";
+
+  function applyFilters(next: Filters) {
+    setFilters(next);
     setStatus("loading");
     setError(null);
-    setFilters(draft);
+  }
+
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    applyFilters({ ...filters, q: qDraft });
   }
 
   function handleReset() {
-    setDraft(EMPTY_FILTERS);
-    setStatus("loading");
-    setError(null);
-    setFilters(EMPTY_FILTERS);
+    setQDraft("");
+    applyFilters(EMPTY_FILTERS);
   }
 
   async function handleLoadMore() {
@@ -174,7 +239,7 @@ export function CatalogView() {
         </h1>
         <p className="text-muted mt-3 text-sm leading-6">
           Explora mentoras aprobadas por Steam Society, filtra por área, idioma
-          o precio y abre su perfil para ver horarios.
+          o país y abre su perfil para ver horarios.
         </p>
         {recommendationCount !== null && recommendationCount > 0 ? (
           <p className="text-brand-700 mt-3 text-sm font-medium">
@@ -185,127 +250,130 @@ export function CatalogView() {
 
       <form
         onSubmit={handleSubmit}
-        className="border-line mt-8 grid gap-4 rounded-3xl border bg-white p-5 shadow-sm sm:grid-cols-2 lg:grid-cols-6"
+        className="border-line mt-8 space-y-4 rounded-3xl border bg-white p-4 shadow-sm sm:p-5"
       >
-        <label className="space-y-1.5 sm:col-span-2">
+        <label className="block space-y-1.5">
           <span className="text-ink text-sm font-medium">Buscar</span>
           <Input
-            value={draft.q}
-            onChange={(event) =>
-              setDraft((current) => ({ ...current, q: event.target.value }))
-            }
+            type="search"
+            value={qDraft}
+            onChange={(event) => setQDraft(event.target.value)}
             placeholder="Datos, robótica, liderazgo…"
           />
         </label>
 
-        {options ? (
-          <label className="space-y-1.5">
+        {rootAreas.length > 0 ? (
+          <div role="group" aria-label="Áreas" className="space-y-1.5">
             <span className="text-ink text-sm font-medium">Área</span>
-            <select
-              value={draft.areaId}
-              onChange={(event) =>
-                setDraft((current) => ({
-                  ...current,
-                  areaId: event.target.value,
-                }))
-              }
-              className="border-line text-ink focus:border-brand-500 focus:ring-brand-500/10 w-full rounded-xl border bg-white px-3.5 py-2.5 text-sm shadow-sm transition outline-none focus:ring-4"
-            >
-              <option value="">Todas</option>
-              {options.areas.map((area) => (
-                <option key={area.id} value={area.id}>
-                  {area.name}
-                </option>
-              ))}
-            </select>
-          </label>
+            <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
+              {[{ id: "", name: "Todas" }, ...rootAreas].map((area) => {
+                const selected = filters.areaId === area.id;
+
+                return (
+                  <button
+                    key={area.id || "all"}
+                    type="button"
+                    aria-pressed={selected}
+                    onClick={() =>
+                      applyFilters({ ...filters, areaId: area.id })
+                    }
+                    className={cn(
+                      "focus-visible:ring-brand-500/40 min-h-11 shrink-0 rounded-full border px-4 text-sm font-medium transition outline-none focus-visible:ring-4",
+                      selected
+                        ? "border-brand-600 bg-brand-600 text-white"
+                        : "border-line text-ink hover:bg-canvas bg-white",
+                    )}
+                  >
+                    {area.name}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
         ) : null}
 
-        {options ? (
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {options ? (
+            <label className="space-y-1.5">
+              <span className="text-ink text-sm font-medium">Idioma</span>
+              <select
+                value={filters.language}
+                onChange={(event) =>
+                  applyFilters({ ...filters, language: event.target.value })
+                }
+                className={SELECT_CLASS}
+              >
+                <option value="">Todos</option>
+                {options.languages.map((language) => (
+                  <option key={language.code} value={language.code}>
+                    {language.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : null}
+
           <label className="space-y-1.5">
-            <span className="text-ink text-sm font-medium">Idioma</span>
+            <span className="text-ink text-sm font-medium">País</span>
             <select
-              value={draft.language}
+              value={filters.country}
               onChange={(event) =>
-                setDraft((current) => ({
-                  ...current,
-                  language: event.target.value,
-                }))
+                applyFilters({ ...filters, country: event.target.value })
               }
-              className="border-line text-ink focus:border-brand-500 focus:ring-brand-500/10 w-full rounded-xl border bg-white px-3.5 py-2.5 text-sm shadow-sm transition outline-none focus:ring-4"
+              className={SELECT_CLASS}
             >
               <option value="">Todos</option>
-              {options.languages.map((language) => (
-                <option key={language.code} value={language.code}>
-                  {language.name}
+              {COUNTRY_OPTIONS.map((country) => (
+                <option key={country.value} value={country.value}>
+                  {country.label}
                 </option>
               ))}
             </select>
           </label>
-        ) : null}
 
-        <label className="space-y-1.5">
-          <span className="text-ink text-sm font-medium">País</span>
-          <Input
-            value={draft.country}
-            onChange={(event) =>
-              setDraft((current) => ({
-                ...current,
-                country: event.target.value.toUpperCase().slice(0, 2),
-              }))
-            }
-            placeholder="PE"
-            maxLength={2}
-          />
-        </label>
+          {showPrices ? (
+            <>
+              <label className="space-y-1.5">
+                <span className="text-ink text-sm font-medium">
+                  Precio máximo (S/)
+                </span>
+                <Input
+                  type="number"
+                  min={0}
+                  step="0.01"
+                  value={filters.maxPrice}
+                  onChange={(event) =>
+                    applyFilters({ ...filters, maxPrice: event.target.value })
+                  }
+                  placeholder="Sin límite"
+                />
+              </label>
 
-        <label className="space-y-1.5">
-          <span className="text-ink text-sm font-medium">
-            Precio máximo (S/)
-          </span>
-          <Input
-            type="number"
-            min={0}
-            step="0.01"
-            value={draft.maxPrice}
-            onChange={(event) =>
-              setDraft((current) => ({
-                ...current,
-                maxPrice: event.target.value,
-              }))
-            }
-            placeholder="Sin límite"
-          />
-        </label>
+              <label className="flex min-h-11 items-center gap-2 text-sm sm:pt-6">
+                <input
+                  type="checkbox"
+                  checked={filters.isFree}
+                  onChange={(event) =>
+                    applyFilters({ ...filters, isFree: event.target.checked })
+                  }
+                  className="text-brand-600 focus:ring-brand-500 size-4 rounded border"
+                />
+                <span className="text-ink font-medium">Solo gratuitas</span>
+              </label>
+            </>
+          ) : null}
+        </div>
 
-        <label className="flex min-h-11 items-center gap-2 pt-6 text-sm">
-          <input
-            type="checkbox"
-            checked={draft.isFree}
-            onChange={(event) =>
-              setDraft((current) => ({
-                ...current,
-                isFree: event.target.checked,
-              }))
-            }
-            className="text-brand-600 focus:ring-brand-500 size-4 rounded border"
-          />
-          <span className="text-ink font-medium">Solo gratuitas</span>
-        </label>
-
-        <div className="flex items-end gap-2 sm:col-span-2 lg:col-span-6">
-          <Button type="submit" className="min-h-11">
-            Aplicar filtros
-          </Button>
+        {hasActiveFilters ? (
           <Button
             type="button"
             variant="secondary"
             className="min-h-11"
             onClick={handleReset}
           >
-            Limpiar
+            Limpiar filtros
           </Button>
-        </div>
+        ) : null}
       </form>
 
       {status === "error" ? (
@@ -330,90 +398,94 @@ export function CatalogView() {
         </div>
       ) : null}
 
-      <div className="mt-8 grid gap-5 md:grid-cols-2">
-        {items.map((mentor) => (
-          <article
-            key={mentor.userId}
-            className="border-line flex flex-col rounded-3xl border bg-white p-6 shadow-sm"
-          >
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div>
-                <h2 className="text-ink text-lg font-semibold">
-                  {mentorDisplayName(mentor)}
-                </h2>
-                <p className="text-muted mt-1 text-sm">
-                  {mentor.headline ?? "Mentora STEAM"}
-                </p>
-              </div>
-              <Badge
-                tone={
-                  mentor.offerings.some((offering) => offering.isFree)
-                    ? "success"
-                    : "brand"
-                }
-              >
-                {mentor.offerings.some((offering) => offering.isFree)
-                  ? "Tiene oferta gratis"
-                  : "Ofertas de pago"}
-              </Badge>
-            </div>
+      <div className="mt-8 grid gap-4 md:grid-cols-2">
+        {items.map((mentor) => {
+          const name = mentorDisplayName(mentor);
+          const shownAreas = mentor.areas
+            .filter((area) => area.parentId === null)
+            .concat(mentor.areas.filter((area) => area.parentId !== null))
+            .slice(0, MAX_AREA_CHIPS);
+          const place = [mentor.city, mentor.country]
+            .filter(Boolean)
+            .join(", ");
 
-            <p className="text-muted mt-4 text-sm leading-6">
-              {mentor.bio ?? "Perfil en construcción."}
-            </p>
-
-            <dl className="text-muted mt-4 grid gap-2 text-xs sm:grid-cols-2">
-              <div>
-                <dt className="text-ink font-semibold">Áreas</dt>
-                <dd>{formatAreas(mentor)}</dd>
-              </div>
-              <div>
-                <dt className="text-ink font-semibold">Idiomas</dt>
-                <dd>{formatLanguages(mentor)}</dd>
-              </div>
-              <div>
-                <dt className="text-ink font-semibold">Ubicación</dt>
-                <dd>
-                  {[mentor.city, mentor.country].filter(Boolean).join(", ") ||
-                    "Sin completar"}
-                </dd>
-              </div>
-              <div>
-                <dt className="text-ink font-semibold">Experiencia</dt>
-                <dd>
-                  {mentor.yearsExperience === null
-                    ? "Sin completar"
-                    : `${mentor.yearsExperience} años`}
-                </dd>
-              </div>
-            </dl>
-
-            <ul className="mt-4 space-y-2">
-              {mentor.offerings.slice(0, 3).map((offering) => (
-                <li
-                  key={offering.id}
-                  className="bg-canvas flex flex-wrap items-center justify-between gap-2 rounded-xl px-3 py-2 text-sm"
-                >
-                  <span className="text-ink font-medium">{offering.title}</span>
-                  <span className="text-muted text-xs">
-                    {offering.durationMinutes} min · {formatPrice(offering)}
-                  </span>
-                </li>
-              ))}
-            </ul>
-
-            <Link
-              href={`/mentors/${mentor.userId}`}
-              className={buttonClassName({
-                variant: "secondary",
-                size: "sm",
-                className: "mt-5 w-fit",
-              })}
+          return (
+            <article
+              key={mentor.userId}
+              className="border-line flex flex-col rounded-3xl border bg-white p-5 shadow-sm"
             >
-              Ver perfil y horarios
-            </Link>
-          </article>
-        ))}
+              <div className="flex items-center gap-3">
+                <span
+                  aria-hidden="true"
+                  className={cn(
+                    "flex size-12 shrink-0 items-center justify-center rounded-full text-base font-semibold",
+                    mentor.areas[0]
+                      ? toneClass(mentor.areas[0].name)
+                      : "bg-brand-50 text-brand-700",
+                  )}
+                >
+                  {initials(name)}
+                </span>
+                <div className="min-w-0">
+                  <h2 className="text-ink truncate text-lg font-semibold">
+                    {name}
+                  </h2>
+                  <p className="text-muted truncate text-sm">
+                    {mentor.headline ?? "Mentora STEAM"}
+                  </p>
+                </div>
+              </div>
+
+              {shownAreas.length > 0 ? (
+                <ul className="mt-4 flex flex-wrap gap-2">
+                  {shownAreas.map((area) => (
+                    <li
+                      key={area.id}
+                      className={cn(
+                        "rounded-full px-2.5 py-1 text-xs font-semibold",
+                        toneClass(area.name),
+                      )}
+                    >
+                      {area.name}
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+
+              {place ? (
+                <p className="text-muted mt-3 text-xs">{place}</p>
+              ) : null}
+
+              <ul className="mt-4 space-y-2">
+                {mentor.offerings.slice(0, 2).map((offering) => (
+                  <li
+                    key={offering.id}
+                    className="bg-canvas flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-xl px-3 py-2 text-sm"
+                  >
+                    <span className="text-ink font-medium">
+                      {offering.title}
+                    </span>
+                    <span className="text-muted text-xs">
+                      {offering.durationMinutes} min
+                      {showPrices ? ` · ${formatPrice(offering)}` : ""}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+
+              <Link
+                href={`/mentors/${mentor.userId}`}
+                className={buttonClassName({
+                  variant: "secondary",
+                  size: "sm",
+                  className: "mt-5 min-h-11 w-full sm:w-fit",
+                })}
+              >
+                Ver perfil y horarios
+              </Link>
+            </article>
+          );
+        })}
       </div>
 
       {nextCursor ? (
