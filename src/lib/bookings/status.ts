@@ -72,7 +72,10 @@ export function bookingTimeline(status: BookingStatus): TimelineStep[] | null {
 
   return STEP_ORDER.map((key, index) => ({
     key,
-    label: STEP_LABELS[key],
+    label:
+      key === "confirmed" && status === "awaiting_payment"
+        ? "Falta el pago para confirmar"
+        : STEP_LABELS[key],
     state:
       index < progress ? "done" : index === progress ? "current" : "upcoming",
   }));

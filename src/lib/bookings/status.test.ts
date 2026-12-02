@@ -45,6 +45,19 @@ describe("bookingTimeline", () => {
     ]);
   });
 
+  it("shows pending payment instead of a confirmed booking", () => {
+    const steps = bookingTimeline("awaiting_payment")!;
+
+    expect(steps.map((step) => step.state)).toEqual([
+      "done",
+      "done",
+      "current",
+      "upcoming",
+    ]);
+    expect(steps[2].label).toBe("Falta el pago para confirmar");
+    expect(steps.map((step) => step.label)).not.toContain("Reserva confirmada");
+  });
+
   it("advances for confirmed and completed bookings", () => {
     expect(states("confirmed")).toEqual(["done", "done", "done", "current"]);
     expect(states("completed")).toEqual(["done", "done", "done", "done"]);
