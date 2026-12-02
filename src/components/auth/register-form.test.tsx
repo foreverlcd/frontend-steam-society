@@ -20,16 +20,14 @@ function fill(birthDate: string) {
       <RegisterForm />
     </AuthProvider>,
   );
-  fireEvent.change(screen.getByLabelText("Correo electrónico"), {
-    target: { value: "new@example.com" },
-  });
   fireEvent.change(screen.getByLabelText("Fecha de nacimiento"), {
     target: { value: birthDate },
   });
-  fireEvent.change(screen.getByLabelText("Contraseña"), {
-    target: { value: "test-only-password-123" },
+  fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
+  fireEvent.change(screen.getByLabelText("Correo electrónico"), {
+    target: { value: "new@example.com" },
   });
-  fireEvent.change(screen.getByLabelText("Repite la contraseña"), {
+  fireEvent.change(screen.getByLabelText("Contraseña"), {
     target: { value: "test-only-password-123" },
   });
 }
@@ -96,5 +94,74 @@ describe("RegisterForm consent", () => {
       guardianConsent: true,
       guardianEmail: "parent@example.com",
     });
+  });
+
+  it("shows step 1 of 2 and requires a birth date to continue", () => {
+    render(
+      <AuthProvider>
+        <RegisterForm />
+      </AuthProvider>,
+    );
+    expect(screen.getByText("Paso 1 de 2")).toBeTruthy();
+    expect(screen.queryByLabelText("Correo electrónico")).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
+    expect(screen.getByText("Ingresa tu fecha de nacimiento.")).toBeTruthy();
+    expect(screen.getByText("Paso 1 de 2")).toBeTruthy();
+  });
+
+  it("moves focus to the step title and keeps data when going back", () => {
+    fill("2000-01-01");
+    expect(screen.getByText("Paso 2 de 2")).toBeTruthy();
+    expect(document.activeElement).toBe(
+      screen.getByRole("heading", { name: "Crea tu cuenta" }),
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Volver" }));
+    expect(screen.getByText("Paso 1 de 2")).toBeTruthy();
+    expect(
+      (screen.getByLabelText("Fecha de nacimiento") as HTMLInputElement).value,
+    ).toBe("2000-01-01");
+
+    fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
+    expect(
+      (screen.getByLabelText("Correo electrónico") as HTMLInputElement).value,
+    ).toBe("new@example.com");
+    expect(
+      (screen.getByLabelText("Contraseña") as HTMLInputElement).value,
+    ).toBe("test-only-password-123");
+  });
+
+  it("has a single password field with an show/hide toggle that names its state", () => {
+    fill("2000-01-01");
+    expect(screen.queryByLabelText("Repite la contraseña")).toBeNull();
+
+    const input = screen.getByLabelText("Contraseña") as HTMLInputElement;
+    expect(input.type).toBe("password");
+    const show = screen.getByRole("button", { name: "Mostrar contraseña" });
+    expect(show.textContent).toBe("Mostrar");
+
+    fireEvent.click(show);
+    expect(input.type).toBe("text");
+    const hide = screen.getByRole("button", { name: "Ocultar contraseña" });
+    expect(hide.textContent).toBe("Ocultar");
+
+    fireEvent.click(hide);
+    expect(input.type).toBe("password");
+    expect(
+      screen.getByRole("button", { name: "Mostrar contraseña" }),
+    ).toBeTruthy();
+  });
+
+  it("rejects a password shorter than 12 characters", async () => {
+    fill("2000-01-01");
+    fireEvent.change(screen.getByLabelText("Contraseña"), {
+      target: { value: "test-only" },
+    });
+    fireEvent.click(screen.getByLabelText(/Acepto los/));
+    fireEvent.click(screen.getByRole("button", { name: "Crear cuenta" }));
+
+    expect(await screen.findByText(/al menos 12 caracteres/)).toBeTruthy();
+    expect(authMocks.register).not.toHaveBeenCalled();
   });
 });
