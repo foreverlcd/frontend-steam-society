@@ -1,9 +1,40 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "@/lib/api/client";
 import { CallView } from "./call-view";
 
-const mocks = vi.hoisted(() => ({ getCall: vi.fn() }));
+const mocks = vi.hoisted(() => ({
+  getCall: vi.fn(),
+  getBooking: vi.fn(),
+  phase: "idle",
+}));
+
+vi.mock("@/lib/api/bookings", () => ({ getBooking: mocks.getBooking }));
+vi.mock("@/lib/call/use-call", () => ({
+  useCall: () => ({
+    phase: mocks.phase,
+    messages: [],
+    remoteStream: null,
+    sharingScreen: false,
+    chatReady: false,
+    join: vi.fn(),
+    leave: vi.fn(),
+    sendChat: vi.fn(),
+    startScreenShare: vi.fn(),
+    stopScreenShare: vi.fn(),
+  }),
+}));
+vi.mock("@/components/safety/report-dialog", () => ({
+  ReportDialog: ({
+    person,
+    bookingId,
+  }: {
+    person: { id: string; name: string };
+    bookingId?: string;
+  }) => (
+    <div data-testid="report">{`${person.id}|${person.name}|${bookingId}`}</div>
+  ),
+}));
 
 vi.mock("@/lib/api/calls", () => ({
   getCall: mocks.getCall,
@@ -76,6 +107,35 @@ describe("CallView", () => {
     expect(
       screen.getByRole("link", { name: /enlace alternativo/ }),
     ).toHaveAttribute("href", "https://meet.example.com/x");
+    vi.unstubAllGlobals();
+  });
+
+  it("reports the other person of the booking from inside the call", async () => {
+    mocks.phase = "connecting";
+    vi.stubGlobal("navigator", {
+      ...navigator,
+      mediaDevices: { getUserMedia: vi.fn(() => new Promise(() => {})) },
+    });
+    mocks.getBooking.mockResolvedValue({
+      mentor: { id: "mentor-1" },
+      mentee: { id: "mentee-1" },
+    });
+    mocks.getCall.mockResolvedValue(callInfo({ open: true }));
+
+    render(<CallView bookingId="b1" />);
+
+    expect(
+      await screen.findByText(/puedes salir de la llamada y avisarnos/),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Salir" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Reportar" }));
+
+    expect((await screen.findByTestId("report")).textContent).toBe(
+      "mentor-1|Lucía Rojas|b1",
+    );
+    // The call is still on screen behind the dialog.
+    expect(screen.getByRole("button", { name: "Salir" })).toBeInTheDocument();
+    mocks.phase = "idle";
     vi.unstubAllGlobals();
   });
 });

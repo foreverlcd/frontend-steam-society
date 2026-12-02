@@ -9,9 +9,11 @@ import {
   type ReactNode,
 } from "react";
 import { CallChat } from "@/components/call/call-chat";
+import { ReportDialog } from "@/components/safety/report-dialog";
 import { Alert } from "@/components/ui/alert";
 import { Button, buttonClassName } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
+import { getBooking } from "@/lib/api/bookings";
 import { getCall, type CallInfo } from "@/lib/api/calls";
 import { isApiError } from "@/lib/api/client";
 import { useCall, type CallPhase } from "@/lib/call/use-call";
@@ -168,6 +170,27 @@ function OpenCall({
   const [seenCount, setSeenCount] = useState(0);
   const peerCount = call.messages.filter((m) => m.from === "peer").length;
   const unread = chatOpen ? 0 : peerCount - seenCount;
+  const [peer, setPeer] = useState<{ id: string; name: string } | null>(null);
+  const [reportError, setReportError] = useState<string | null>(null);
+  const [reportLoading, setReportLoading] = useState(false);
+
+  // The call payload has no peer id; the booking does. The call keeps
+  // running underneath the dialog.
+  async function openReport() {
+    setReportLoading(true);
+    setReportError(null);
+    try {
+      const booking = await getBooking(info.bookingId);
+      const other = info.role === "mentee" ? booking.mentor : booking.mentee;
+      setPeer({ id: other.id, name: info.peerName });
+    } catch {
+      setReportError(
+        "No pudimos abrir el reporte. Inténtalo de nuevo o escríbenos desde Ayuda.",
+      );
+    } finally {
+      setReportLoading(false);
+    }
+  }
   const toggleChat = () => {
     setSeenCount(peerCount);
     setChatOpen((open) => !open);
@@ -308,7 +331,15 @@ function OpenCall({
         ) : null}
       </div>
 
-      <div className="flex flex-wrap items-center justify-center gap-2 px-4 py-4">
+      <p className="px-4 text-center text-xs text-white/80" role="note">
+        Si algo te incomoda, puedes salir de la llamada y avisarnos.
+      </p>
+      {reportError ? (
+        <p role="alert" className="px-4 pt-1 text-center text-xs text-white">
+          {reportError}
+        </p>
+      ) : null}
+      <div className="flex flex-wrap items-center justify-center gap-2 px-4 py-3">
         <MediaToggles media={media} />
         {canShare ? (
           <ControlButton
@@ -347,12 +378,27 @@ function OpenCall({
         </button>
         <button
           type="button"
+          onClick={() => void openReport()}
+          disabled={reportLoading}
+          className="min-h-11 rounded-full bg-white/15 px-5 py-3 text-sm font-semibold transition hover:bg-white/25 focus-visible:ring-2 focus-visible:ring-white focus-visible:outline-none disabled:opacity-60"
+        >
+          Reportar
+        </button>
+        <button
+          type="button"
           onClick={call.leave}
-          className="bg-danger-600 hover:bg-danger-700 rounded-full px-5 py-3 text-sm font-semibold transition focus-visible:ring-2 focus-visible:ring-white focus-visible:outline-none"
+          className="bg-danger-600 hover:bg-danger-700 min-h-11 rounded-full px-5 py-3 text-sm font-semibold transition focus-visible:ring-2 focus-visible:ring-white focus-visible:outline-none"
         >
           Salir
         </button>
       </div>
+      {peer ? (
+        <ReportDialog
+          person={peer}
+          bookingId={info.bookingId}
+          onClose={() => setPeer(null)}
+        />
+      ) : null}
     </div>
   );
 }
