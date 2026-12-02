@@ -1,0 +1,209 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import Link from "next/link";
+import { RecommendationsSection } from "@/components/dashboard/recommendations-section";
+import { Alert } from "@/components/ui/alert";
+import { buttonClassName } from "@/components/ui/button";
+import { Spinner } from "@/components/ui/spinner";
+import { listBookings, type Booking } from "@/lib/api/bookings";
+import { getErrorMessage, isUnauthorized } from "@/lib/api/errors";
+import { useAuth } from "@/lib/auth/auth-context";
+import { formatDateTime } from "@/lib/catalog/format";
+
+// Mirrors the call window of the API (calls.service.ts): it opens 15 minutes
+// before the session starts and closes 30 minutes after it ends.
+const CALL_OPENS_BEFORE_MS = 15 * 60_000;
+const CALL_CLOSES_AFTER_MS = 30 * 60_000;
+const TICK_MS = 30_000;
+
+type Status = "loading" | "ready" | "error";
+
+/** The earliest confirmed session whose call window has not closed yet. */
+export function pickNextSession(
+  bookings: Booking[],
+  now: number,
+): Booking | null {
+  const upcoming = bookings
+    .filter(
+      (booking) =>
+        booking.status === "confirmed" &&
+        new Date(booking.session.endsAt).getTime() + CALL_CLOSES_AFTER_MS > now,
+    )
+    .sort(
+      (a, b) =>
+        new Date(a.session.startsAt).getTime() -
+        new Date(b.session.startsAt).getTime(),
+    );
+
+  return upcoming[0] ?? null;
+}
+
+export function isCallOpen(booking: Booking, now: number): boolean {
+  const starts = new Date(booking.session.startsAt).getTime();
+  const ends = new Date(booking.session.endsAt).getTime();
+
+  return (
+    now >= starts - CALL_OPENS_BEFORE_MS && now < ends + CALL_CLOSES_AFTER_MS
+  );
+}
+
+export function countdownLabel(startsAt: string, now: number): string {
+  const minutes = Math.ceil((new Date(startsAt).getTime() - now) / 60_000);
+
+  if (minutes <= 0) {
+    return "Tu sesión ya comenzó";
+  }
+
+  if (minutes < 60) {
+    return `Empieza en ${minutes} min`;
+  }
+
+  const hours = Math.floor(minutes / 60);
+
+  if (hours < 24) {
+    const rest = minutes % 60;
+
+    return rest > 0
+      ? `Empieza en ${hours} h ${rest} min`
+      : `Empieza en ${hours} h`;
+  }
+
+  const days = Math.floor(hours / 24);
+
+  return `Empieza en ${days} ${days === 1 ? "día" : "días"}`;
+}
+
+function mentorName(booking: Booking): string {
+  return (
+    [booking.mentor.firstName, booking.mentor.lastName]
+      .filter(Boolean)
+      .join(" ") || "tu mentora"
+  );
+}
+
+export function NextSessionCard() {
+  const { user, refresh } = useAuth();
+  const [booking, setBooking] = useState<Booking | null>(null);
+  const [status, setStatus] = useState<Status>("loading");
+  const [error, setError] = useState<string | null>(null);
+  const [now, setNow] = useState(() => Date.now());
+
+  useEffect(() => {
+    if (!user || user.role !== "mentee") {
+      return;
+    }
+
+    const controller = new AbortController();
+
+    void listBookings({ status: "confirmed", limit: 20 }, controller.signal)
+      .then((response) => {
+        if (controller.signal.aborted) {
+          return;
+        }
+
+        setNow(Date.now());
+        setBooking(pickNextSession(response.items, Date.now()));
+        setStatus("ready");
+      })
+      .catch((caught: unknown) => {
+        if (controller.signal.aborted) {
+          return;
+        }
+
+        if (isUnauthorized(caught)) {
+          void refresh();
+          return;
+        }
+
+        setError(
+          getErrorMessage(caught, "No pudimos cargar tu próxima sesión."),
+        );
+        setStatus("error");
+      });
+
+    return () => controller.abort();
+  }, [refresh, user]);
+
+  useEffect(() => {
+    if (!booking) {
+      return;
+    }
+
+    const timer = setInterval(() => setNow(Date.now()), TICK_MS);
+
+    return () => clearInterval(timer);
+  }, [booking]);
+
+  if (!user || user.role !== "mentee") {
+    return null;
+  }
+
+  if (status === "loading") {
+    return (
+      <section className="border-line rounded-3xl border bg-white p-6 shadow-sm">
+        <div className="text-muted flex items-center gap-3 text-sm">
+          <Spinner className="size-4" />
+          <span>Buscando tu próxima sesión…</span>
+        </div>
+      </section>
+    );
+  }
+
+  if (status === "error") {
+    return (
+      <>
+        <Alert tone="error">
+          {error ?? "No pudimos cargar tu próxima sesión."}
+        </Alert>
+        <div className="mt-5">
+          <RecommendationsSection />
+        </div>
+      </>
+    );
+  }
+
+  if (!booking) {
+    return <RecommendationsSection />;
+  }
+
+  const open = isCallOpen(booking, now);
+
+  return (
+    <section className="bg-ink rounded-3xl p-6 text-white shadow-sm">
+      <p className="text-accent-300 text-xs font-semibold tracking-[0.18em] uppercase">
+        Tu próxima sesión
+      </p>
+      <h2 className="mt-2 text-xl font-semibold tracking-tight">
+        {booking.offering.title}
+      </h2>
+      <p className="mt-2 text-sm text-white/80">
+        Con {mentorName(booking)} ·{" "}
+        {formatDateTime(booking.session.startsAt, booking.mentee.timezone)}
+      </p>
+      <p className="mt-1 text-sm font-semibold text-white">
+        {countdownLabel(booking.session.startsAt, now)}
+      </p>
+      <div className="mt-5 flex flex-wrap items-center gap-3">
+        {open ? (
+          <Link
+            href={`/call/${booking.id}`}
+            className={buttonClassName({ size: "md" })}
+          >
+            Entrar a la llamada
+          </Link>
+        ) : (
+          <p className="text-xs text-white/70">
+            La llamada se habilita 15 minutos antes de la hora de inicio.
+          </p>
+        )}
+        <Link
+          href="/dashboard/bookings"
+          className="text-accent-300 text-xs font-semibold underline"
+        >
+          Ver mis reservas
+        </Link>
+      </div>
+    </section>
+  );
+}

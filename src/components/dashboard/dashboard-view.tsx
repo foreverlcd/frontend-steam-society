@@ -2,22 +2,9 @@
 
 import Link from "next/link";
 import { OnboardingCard } from "@/components/onboarding/onboarding-card";
-import { RecommendationsSection } from "@/components/dashboard/recommendations-section";
+import { MentorChecklist } from "@/components/dashboard/mentor-checklist";
+import { NextSessionCard } from "@/components/dashboard/next-session-card";
 import { useAuth } from "@/lib/auth/auth-context";
-import { roleLabel, userStatusLabel } from "@/lib/auth/roles";
-import { cn } from "@/lib/cn";
-
-function statusClasses(status: string): string {
-  if (status === "active") {
-    return "bg-success-50 text-success-700";
-  }
-
-  if (status === "suspended") {
-    return "bg-danger-50 text-danger-700";
-  }
-
-  return "bg-brand-50 text-brand-700";
-}
 
 export function DashboardView() {
   const { user } = useAuth();
@@ -50,7 +37,7 @@ export function DashboardView() {
       </div>
 
       <div className="mt-5">
-        <RecommendationsSection />
+        {isMentor ? <MentorChecklist /> : <NextSessionCard />}
       </div>
 
       <nav
@@ -105,75 +92,6 @@ export function DashboardView() {
           </>
         )}
       </nav>
-
-      <div className="mt-5 grid gap-5 lg:grid-cols-[1.1fr_0.9fr]">
-        <section className="border-line rounded-3xl border bg-white p-6 shadow-sm">
-          <h2 className="text-ink text-base font-semibold">Tu cuenta</h2>
-          <dl className="mt-5 grid gap-4 sm:grid-cols-2">
-            <div>
-              <dt className="text-muted text-xs font-medium">Correo</dt>
-              <dd className="text-ink mt-1 text-sm break-all">{user.email}</dd>
-            </div>
-            <div>
-              <dt className="text-muted text-xs font-medium">Rol</dt>
-              <dd className="text-ink mt-1 text-sm">{roleLabel(user.role)}</dd>
-            </div>
-            <div>
-              <dt className="text-muted text-xs font-medium">Estado</dt>
-              <dd className="mt-1">
-                <span
-                  className={cn(
-                    "inline-flex rounded-full px-2.5 py-1 text-xs font-semibold",
-                    statusClasses(user.status),
-                  )}
-                >
-                  {userStatusLabel(user.status)}
-                </span>
-              </dd>
-            </div>
-            <div>
-              <dt className="text-muted text-xs font-medium">Nombre</dt>
-              <dd className="text-ink mt-1 text-sm">{displayName}</dd>
-            </div>
-          </dl>
-        </section>
-
-        <section className="bg-ink rounded-3xl p-6 text-white shadow-sm">
-          <p className="text-accent-300 text-xs font-semibold tracking-[0.18em] uppercase">
-            Lo que viene
-          </p>
-          <h2 className="mt-2 text-xl font-semibold tracking-tight">
-            {isMentor
-              ? "Prepara tu perfil de mentora"
-              : "Encuentra a tu mentora"}
-          </h2>
-          <p className="mt-3 text-sm leading-6 text-white/70">
-            {isMentor
-              ? "Con tus intereses listos, el siguiente paso es completar tu perfil, definir disponibilidad y enviarlo a revisión."
-              : "Con tus intereses y objetivos, el siguiente paso es descubrir mentoras afines a lo que buscas."}
-          </p>
-          <ul className="mt-5 space-y-3 text-sm text-white/80">
-            <li className="flex gap-2">
-              <span aria-hidden="true" className="text-accent-300">
-                •
-              </span>
-              Cuéntanos tus intereses, paso a paso.
-            </li>
-            <li className="flex gap-2">
-              <span aria-hidden="true" className="text-accent-300">
-                •
-              </span>
-              Tus respuestas, siempre editables.
-            </li>
-            <li className="flex gap-2">
-              <span aria-hidden="true" className="text-accent-300">
-                •
-              </span>
-              Acompañamiento con intención.
-            </li>
-          </ul>
-        </section>
-      </div>
     </div>
   );
 }
