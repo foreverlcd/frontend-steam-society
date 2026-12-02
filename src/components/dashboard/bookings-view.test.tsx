@@ -86,4 +86,40 @@ describe("BookingsView", () => {
       await screen.findByRole("button", { name: "Por pagar" }),
     ).toBeVisible();
   });
+
+  it("shows plain-Spanish status and the timeline for a request", async () => {
+    mocks.listBookings.mockResolvedValue({
+      items: [
+        {
+          id: "b1",
+          status: "requested",
+          message: null,
+          expiresAt: "2030-01-03T15:00:00.000Z",
+          cancelReason: null,
+          noShowParty: null,
+          paymentRequired: false,
+          priceMinor: 0,
+          currency: "PEN",
+          session: { startsAt: "2030-01-05T15:00:00.000Z", meetingUrl: null },
+          offering: {
+            title: "Charla",
+            durationMinutes: 30,
+            isFree: true,
+          },
+          mentor: { firstName: "Ana", lastName: null },
+          mentee: { firstName: null, lastName: null },
+        },
+      ],
+      nextCursor: null,
+    });
+    render(<BookingsView />);
+
+    expect(
+      (await screen.findAllByText("Solicitud enviada")).length,
+    ).toBeGreaterThan(0);
+    expect(screen.queryByText("requested")).not.toBeInTheDocument();
+    expect(screen.getByRole("listitem", { current: "step" })).toHaveTextContent(
+      /La mentora responde/,
+    );
+  });
 });

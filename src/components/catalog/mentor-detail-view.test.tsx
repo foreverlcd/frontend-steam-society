@@ -102,6 +102,7 @@ beforeEach(() => {
   mocks.createBooking.mockReset().mockResolvedValue({
     id: "booking-1",
     status: "requested",
+    expiresAt: "2030-01-03T15:00:00.000Z",
   });
 });
 
@@ -131,8 +132,16 @@ describe("MentorDetailView", () => {
       });
     });
     expect(
-      await screen.findByText(/Reserva creada\. Estado: requested\./),
+      await screen.findByText(/Tu solicitud fue enviada/),
     ).toBeInTheDocument();
+    expect(screen.getByText(/Tiene hasta el .* para responder/)).toBeVisible();
+    expect(screen.queryByText(/requested/)).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: "Ir a Mis reservas" }),
+    ).toHaveAttribute("href", "/dashboard/bookings");
+    expect(screen.getByRole("listitem", { current: "step" })).toHaveTextContent(
+      /La mentora responde/,
+    );
   });
 
   it("asks for a mentee profile before booking", async () => {

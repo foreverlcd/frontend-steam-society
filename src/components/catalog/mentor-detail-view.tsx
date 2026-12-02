@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import { ReportDialog } from "@/components/safety/report-dialog";
 import { createBooking, type Booking } from "@/lib/api/bookings";
+import { BookingTimeline } from "@/components/bookings/booking-timeline";
 import {
   getMentor,
   type CatalogMentor,
@@ -589,14 +590,26 @@ export function MentorDetailView({ mentorId }: { mentorId: string }) {
 
                 {booking ? (
                   <Alert tone="success">
-                    Reserva creada. Estado: {booking.status}.{" "}
-                    <Link
-                      href="/dashboard/bookings"
-                      className="font-semibold underline"
-                    >
-                      Ver mis reservas
-                    </Link>
-                    .
+                    <div className="space-y-3">
+                      <p className="font-semibold">
+                        Tu solicitud fue enviada. La mentora debe aceptarla para
+                        confirmar la sesión.
+                      </p>
+                      <p>
+                        {booking.expiresAt
+                          ? `Tiene hasta el ${formatDateTime(booking.expiresAt)} para responder.`
+                          : "Tiene 48 horas para responder."}{" "}
+                        Si no responde a tiempo, la solicitud vence y puedes
+                        reservar otro horario.
+                      </p>
+                      <BookingTimeline status={booking.status} />
+                      <Link
+                        href="/dashboard/bookings"
+                        className="inline-block font-semibold underline"
+                      >
+                        Ir a Mis reservas
+                      </Link>
+                    </div>
                   </Alert>
                 ) : null}
 
