@@ -71,6 +71,15 @@ export function AppHeader() {
           >
             {displayName.slice(0, 1).toUpperCase()}
           </span>
+          <Link
+            href="/help"
+            target="_blank"
+            rel="noreferrer"
+            aria-label="Ayuda y seguridad (se abre en una pestaña nueva)"
+            className="text-brand-700 hover:bg-brand-50 focus-visible:ring-brand-500 inline-flex min-h-11 items-center rounded-lg px-3 text-sm font-semibold transition focus-visible:ring-2 focus-visible:outline-none sm:min-h-0 sm:py-2"
+          >
+            Ayuda
+          </Link>
           <Button
             type="button"
             variant="ghost"
