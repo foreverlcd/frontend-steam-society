@@ -43,13 +43,12 @@ export function PasswordField({
         />
         <button
           type="button"
-          aria-label="Mostrar contraseña"
-          aria-pressed={visible}
+          aria-label={visible ? "Ocultar contraseña" : "Mostrar contraseña"}
           aria-controls={id}
           onClick={() => setVisible((current) => !current)}
           className="text-brand-700 focus-visible:ring-brand-500 absolute inset-y-0 right-1.5 my-1.5 rounded-lg px-2.5 text-xs font-semibold focus-visible:ring-2 focus-visible:outline-none"
         >
-          Mostrar
+          {visible ? "Ocultar" : "Mostrar"}
         </button>
       </div>
       {hint ? (

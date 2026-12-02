@@ -132,18 +132,25 @@ describe("RegisterForm consent", () => {
     ).toBe("test-only-password-123");
   });
 
-  it("has a single password field with an accessible show/hide toggle", () => {
+  it("has a single password field with an show/hide toggle that names its state", () => {
     fill("2000-01-01");
     expect(screen.queryByLabelText("Repite la contraseña")).toBeNull();
 
     const input = screen.getByLabelText("Contraseña") as HTMLInputElement;
     expect(input.type).toBe("password");
-    const toggle = screen.getByRole("button", { name: /Mostrar contraseña/ });
-    expect(toggle.getAttribute("aria-pressed")).toBe("false");
+    const show = screen.getByRole("button", { name: "Mostrar contraseña" });
+    expect(show.textContent).toBe("Mostrar");
 
-    fireEvent.click(toggle);
+    fireEvent.click(show);
     expect(input.type).toBe("text");
-    expect(toggle.getAttribute("aria-pressed")).toBe("true");
+    const hide = screen.getByRole("button", { name: "Ocultar contraseña" });
+    expect(hide.textContent).toBe("Ocultar");
+
+    fireEvent.click(hide);
+    expect(input.type).toBe("password");
+    expect(
+      screen.getByRole("button", { name: "Mostrar contraseña" }),
+    ).toBeTruthy();
   });
 
   it("rejects a password shorter than 12 characters", async () => {
