@@ -6,6 +6,7 @@ import { Alert } from "@/components/ui/alert";
 import { Badge, type BadgeTone } from "@/components/ui/badge";
 import { Spinner } from "@/components/ui/spinner";
 import { listBookings } from "@/lib/api/bookings";
+import { isApiError } from "@/lib/api/client";
 import { getErrorMessage, isUnauthorized } from "@/lib/api/errors";
 import { getOnboarding } from "@/lib/api/onboarding";
 import { getProfile, type MentorProfile } from "@/lib/api/profiles";
@@ -79,7 +80,13 @@ export function MentorChecklist() {
     const { signal } = controller;
 
     void Promise.all([
-      getProfile(signal),
+      // A new mentor has no profile yet: show the checklist, not an error.
+      getProfile(signal).catch((caught: unknown) => {
+        if (isApiError(caught) && caught.code === "MENTOR_PROFILE_NOT_FOUND") {
+          return { profile: null };
+        }
+        throw caught;
+      }),
       listOfferings(signal),
       getAvailability(signal),
       getOnboarding(signal),
