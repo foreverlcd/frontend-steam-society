@@ -169,9 +169,7 @@ const SECTIONS: LegalSection[] = [
     body: (
       <p>
         Si cambiamos estos términos, te avisaremos antes de que apliquen. Se
-        rigen por las leyes del Perú. [Datos del titular, domicilio y mecanismo
-        de reclamos, incluido el Libro de Reclamaciones si corresponde, por
-        completar.]
+        rigen por las leyes del Perú.
       </p>
     ),
   },

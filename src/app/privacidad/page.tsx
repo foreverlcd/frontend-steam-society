@@ -25,9 +25,8 @@ const SECTIONS: LegalSection[] = [
     body: (
       <>
         <p>
-          El responsable del tratamiento es Steam Society [razón social, RUC y
-          domicilio por completar]. Puedes escribirnos a <Contact /> para
-          cualquier tema de privacidad.
+          El responsable del tratamiento es Steam Society. Puedes escribirnos a{" "}
+          <Contact /> para cualquier tema de privacidad.
         </p>
         <p>
           Tratamos tus datos según la Ley N.º 29733, Ley de Protección de Datos
@@ -187,8 +186,7 @@ const SECTIONS: LegalSection[] = [
           <li>
             <strong>Proveedores que trabajan para nosotros:</strong> servidores
             y base de datos en la nube, y envío de correos (Brevo). Solo reciben
-            lo necesario para su tarea. [Lista completa de proveedores y países
-            por completar.]
+            lo necesario para su tarea.
           </li>
           <li>
             <strong>Autoridades:</strong> solo cuando la ley lo exija.
