@@ -49,6 +49,7 @@ export interface MentorProfileUpdateInput {
   headline?: string | null;
   bio?: string | null;
   yearsExperience?: number | null;
+  minNoticeHours?: number;
   country?: string | null;
   city?: string | null;
   languageCodes?: string[];

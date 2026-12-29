@@ -12,6 +12,7 @@ import {
   type AvailabilityRuleInput,
   type Weekday,
 } from "@/lib/api/scheduling";
+import { MinNoticeCard } from "@/components/dashboard/min-notice-card";
 import { useAuth } from "@/lib/auth/auth-context";
 
 type Status = "loading" | "ready" | "error";
@@ -213,6 +214,8 @@ export function AvailabilityView() {
           {error ?? "No pudimos cargar tu disponibilidad."}
         </Alert>
       ) : null}
+
+      {status === "ready" ? <MinNoticeCard /> : null}
 
       {status === "ready" ? (
         <form onSubmit={handleSubmit} className="mt-8 space-y-5">
