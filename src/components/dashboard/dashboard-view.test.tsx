@@ -42,7 +42,7 @@ vi.mock("@/lib/auth/auth-context", () => {
 });
 
 vi.mock("@/components/onboarding/onboarding-card", () => ({
-  OnboardingCard: () => null,
+  OnboardingCard: () => <div>Tus intereses</div>,
 }));
 
 vi.mock("@/components/dashboard/recommendations-section", () => ({
@@ -303,6 +303,7 @@ describe("DashboardView", () => {
     expect(
       await screen.findByRole("link", { name: "Responder" }),
     ).toHaveAttribute("href", "/onboarding");
+    expect(screen.queryByText("Tus intereses")).not.toBeInTheDocument();
     expect(
       screen.queryByRole("button", { name: "Enviar a revisión" }),
     ).not.toBeInTheDocument();

@@ -281,7 +281,7 @@ export function ProfileView() {
                 href="/onboarding"
                 className="text-muted hover:text-ink self-center px-3 py-2 text-sm font-medium"
               >
-                Editar mis intereses
+                {isMentor ? "Editar mi cuestionario" : "Editar mis intereses"}
               </Link>
             </div>
           </form>
