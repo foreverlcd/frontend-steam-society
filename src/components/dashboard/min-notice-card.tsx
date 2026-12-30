@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Alert } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
 import { getErrorMessage, isUnauthorized } from "@/lib/api/errors";
 import {
   getProfile,
@@ -61,19 +62,19 @@ export function MinNoticeCard() {
     return () => controller.abort();
   }, [refresh]);
 
-  async function handleChange(next: number) {
-    const previous = hours;
-    setHours(next);
+  async function handleSave() {
+    if (hours === null) {
+      return;
+    }
+
     setSaving(true);
     setSaved(false);
     setError(null);
 
     try {
-      await updateProfile({ minNoticeHours: next });
+      await updateProfile({ minNoticeHours: hours });
       setSaved(true);
     } catch (caught: unknown) {
-      setHours(previous);
-
       if (isUnauthorized(caught)) {
         void refresh();
       }
@@ -108,20 +109,33 @@ export function MinNoticeCard() {
       <p id="min-notice-help" className="text-muted mt-1 text-sm leading-6">
         Las mentoradas solo verán horarios que empiecen después de este plazo.
       </p>
-      <select
-        id="min-notice"
-        aria-describedby="min-notice-help"
-        value={hours}
-        disabled={saving}
-        onChange={(event) => void handleChange(Number(event.target.value))}
-        className="border-line text-ink focus:border-brand-500 focus:ring-brand-500/10 mt-3 min-h-11 w-full max-w-xs rounded-xl border bg-white px-3.5 py-2.5 text-sm shadow-sm transition outline-none focus:ring-4"
-      >
-        {options.map((option) => (
-          <option key={option} value={option}>
-            {noticeLabel(option)}
-          </option>
-        ))}
-      </select>
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        <select
+          id="min-notice"
+          aria-describedby="min-notice-help"
+          value={hours}
+          onChange={(event) => {
+            setHours(Number(event.target.value));
+            setSaved(false);
+          }}
+          className="border-line text-ink focus:border-brand-500 focus:ring-brand-500/10 min-h-11 w-full max-w-xs rounded-xl border bg-white px-3.5 py-2.5 text-sm shadow-sm transition outline-none focus:ring-4"
+        >
+          {options.map((option) => (
+            <option key={option} value={option}>
+              {noticeLabel(option)}
+            </option>
+          ))}
+        </select>
+        <Button
+          type="button"
+          variant="secondary"
+          className="min-h-11"
+          loading={saving}
+          onClick={() => void handleSave()}
+        >
+          Guardar anticipación
+        </Button>
+      </div>
       <p role="status" className="text-success-700 mt-2 text-sm">
         {saved ? "Anticipación guardada." : ""}
       </p>

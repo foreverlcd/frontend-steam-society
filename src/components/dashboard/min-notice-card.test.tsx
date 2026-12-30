@@ -33,20 +33,29 @@ describe("MinNoticeCard", () => {
     const select = await screen.findByLabelText(/Anticipación mínima/);
     expect(select).toHaveValue("24");
     fireEvent.change(select, { target: { value: "2" } });
+    expect(mocks.updateProfile).not.toHaveBeenCalled();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Guardar anticipación" }),
+    );
 
     expect(await screen.findByText("Anticipación guardada.")).toBeVisible();
     expect(mocks.updateProfile).toHaveBeenCalledWith({ minNoticeHours: 2 });
   });
 
-  it("restores the previous value when saving fails", async () => {
+  it("keeps the choice and shows an error when saving fails", async () => {
     mocks.updateProfile.mockRejectedValue(new Error("boom"));
     render(<MinNoticeCard />);
 
     const select = await screen.findByLabelText(/Anticipación mínima/);
     fireEvent.change(select, { target: { value: "2" } });
+    expect(mocks.updateProfile).not.toHaveBeenCalled();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Guardar anticipación" }),
+    );
 
     expect(await screen.findByRole("alert")).toBeInTheDocument();
-    expect(select).toHaveValue("24");
+    expect(select).toHaveValue("2");
+    expect(screen.queryByText("Anticipación guardada.")).toBeNull();
   });
 
   it("keeps a stored value that is not in the list", async () => {

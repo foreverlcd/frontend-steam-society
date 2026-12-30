@@ -1,4 +1,5 @@
 import { RequireAuth } from "@/components/auth/require-auth";
+import { ApprovalGate } from "@/components/dashboard/approval-gate";
 import { OfferingsView } from "@/components/dashboard/offerings-view";
 
 export const instant = false;
@@ -6,7 +7,9 @@ export const instant = false;
 export default function OfferingsPage() {
   return (
     <RequireAuth roles={["mentor"]}>
-      <OfferingsView />
+      <ApprovalGate title="Mis ofertas">
+        <OfferingsView />
+      </ApprovalGate>
     </RequireAuth>
   );
 }

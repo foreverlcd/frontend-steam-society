@@ -1,4 +1,5 @@
 import { RequireAuth } from "@/components/auth/require-auth";
+import { ApprovalGate } from "@/components/dashboard/approval-gate";
 import { AvailabilityView } from "@/components/dashboard/availability-view";
 
 export const instant = false;
@@ -6,7 +7,9 @@ export const instant = false;
 export default function AvailabilityPage() {
   return (
     <RequireAuth roles={["mentor"]}>
-      <AvailabilityView />
+      <ApprovalGate title="Mi disponibilidad">
+        <AvailabilityView />
+      </ApprovalGate>
     </RequireAuth>
   );
 }

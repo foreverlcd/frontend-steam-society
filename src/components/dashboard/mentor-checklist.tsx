@@ -207,6 +207,12 @@ export function MentorChecklist() {
     state.profileComplete &&
     (reviewStatus === "draft" || reviewStatus === "rejected");
 
+  const approvalLock = approved
+    ? undefined
+    : reviewStatus === "suspended"
+      ? "No disponible"
+      : "Se abre cuando aprobemos tu perfil";
+
   // Mirrors the API: submitting needs the questionnaire, and offerings and
   // availability can only be saved once the profile is approved.
   const steps: ChecklistStep[] = [
@@ -244,7 +250,7 @@ export function MentorChecklist() {
       done: state.hasActiveOffering,
       href: "/dashboard/offerings",
       cta: "Crear oferta",
-      locked: approved ? undefined : "Se abre cuando aprobemos tu perfil",
+      locked: approvalLock,
     },
     {
       title: "Define tu disponibilidad",
@@ -252,7 +258,7 @@ export function MentorChecklist() {
       done: state.hasAvailability,
       href: "/dashboard/availability",
       cta: "Definir horarios",
-      locked: approved ? undefined : "Se abre cuando aprobemos tu perfil",
+      locked: approvalLock,
     },
   ];
   const doneCount = steps.filter((step) => step.done).length;
