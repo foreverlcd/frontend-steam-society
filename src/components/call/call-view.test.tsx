@@ -7,6 +7,7 @@ const mocks = vi.hoisted(() => ({
   getCall: vi.fn(),
   getBooking: vi.fn(),
   phase: "idle",
+  join: vi.fn(),
 }));
 
 vi.mock("@/lib/api/bookings", () => ({ getBooking: mocks.getBooking }));
@@ -17,7 +18,7 @@ vi.mock("@/lib/call/use-call", () => ({
     remoteStream: null,
     sharingScreen: false,
     chatReady: false,
-    join: vi.fn(),
+    join: mocks.join,
     leave: vi.fn(),
     sendChat: vi.fn(),
     startScreenShare: vi.fn(),
@@ -127,14 +128,14 @@ describe("CallView", () => {
     expect(
       await screen.findByText(/puedes salir de la llamada y avisarnos/),
     ).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Salir" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Colgar" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Reportar" }));
 
     expect((await screen.findByTestId("report")).textContent).toBe(
       "mentor-1|Lucía Rojas|b1",
     );
     // The call is still on screen behind the dialog.
-    expect(screen.getByRole("button", { name: "Salir" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Colgar" })).toBeInTheDocument();
     mocks.phase = "idle";
     vi.unstubAllGlobals();
   });
@@ -190,6 +191,43 @@ describe("CallView", () => {
       rebook ? "mentor-1" : "mentee-1",
     );
     mocks.phase = "idle";
+    vi.unstubAllGlobals();
+  });
+
+  it.each([
+    [1, true],
+    [0, false],
+  ])("with %i cameras, offers audio only: %s", async (cameras, offered) => {
+    mocks.join.mockReset();
+    const audio = { enabled: true, stop: vi.fn() };
+    const video = { enabled: true, stop: vi.fn() };
+    const videos = cameras ? [video] : [];
+    vi.stubGlobal("navigator", {
+      ...navigator,
+      mediaDevices: {
+        getUserMedia: vi.fn().mockResolvedValue({
+          getAudioTracks: () => [audio],
+          getVideoTracks: () => videos,
+          getTracks: () => [audio, ...videos],
+        }),
+      },
+    });
+    mocks.getCall.mockResolvedValue(callInfo({ open: true }));
+
+    render(<CallView bookingId="b1" />);
+
+    // The meter only shows once the devices are ready.
+    await screen.findByText(/probar tu micrófono/);
+    const button = screen.queryByRole("button", {
+      name: "Entrar solo con audio",
+    });
+    expect(button !== null).toBe(offered);
+    if (button) {
+      fireEvent.click(button);
+      expect(video.enabled).toBe(false);
+      expect(audio.enabled).toBe(true);
+      expect(mocks.join).toHaveBeenCalledOnce();
+    }
     vi.unstubAllGlobals();
   });
 });

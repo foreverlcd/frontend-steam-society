@@ -129,7 +129,11 @@ function CallSession({
       <CallFinished
         info={info}
         reason={finished}
-        onRetry={onRetry}
+        onRetry={() => {
+          setRound((n) => n + 1);
+          setFinished(null);
+          onRetry();
+        }}
         onRejoin={() => {
           setRound((n) => n + 1);
           setFinished(null);
@@ -374,7 +378,7 @@ function OpenCall({
           onClick={call.leave}
           className="bg-danger-600 hover:bg-danger-700 min-h-11 rounded-full px-5 py-3 text-sm font-semibold transition focus-visible:ring-2 focus-visible:ring-white focus-visible:outline-none"
         >
-          Salir
+          Colgar
         </button>
       </div>
       {report.peer ? (
@@ -620,13 +624,13 @@ function Shell({
   );
 }
 
-function BackLink({ inline = false }: { inline?: boolean }) {
+function BackLink() {
   return (
     <Link
       href="/dashboard/bookings"
       className={buttonClassName({
         variant: "secondary",
-        className: inline ? undefined : "w-fit",
+        className: "w-fit",
       })}
     >
       Ir a mis reservas

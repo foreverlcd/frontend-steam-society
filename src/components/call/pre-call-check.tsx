@@ -42,11 +42,13 @@ export function PreCallCheck({
           aria-hidden="true"
           className={cn(
             "mt-1.5 size-2 shrink-0 rounded-full",
-            network === "relay" || network === "direct"
+            network === "relay"
               ? "bg-success-700"
-              : network === "blocked"
-                ? "bg-danger-600"
-                : "bg-line",
+              : network === "direct"
+                ? "bg-brand-500"
+                : network === "blocked"
+                  ? "bg-danger-600"
+                  : "bg-line",
           )}
         />
         {NETWORK_TEXT[network]}
@@ -72,6 +74,7 @@ function MicMeter({ stream, micOn }: { stream: MediaStream; micOn: boolean }) {
     const resume = () => void context.resume().catch(() => undefined);
     resume();
     document.addEventListener("pointerdown", resume);
+    document.addEventListener("keydown", resume);
 
     const timer = setInterval(() => {
       analyser.getFloatTimeDomainData(samples);
@@ -87,6 +90,7 @@ function MicMeter({ stream, micOn }: { stream: MediaStream; micOn: boolean }) {
     return () => {
       clearInterval(timer);
       document.removeEventListener("pointerdown", resume);
+      document.removeEventListener("keydown", resume);
       source.disconnect();
       void context.close().catch(() => undefined);
     };
@@ -144,7 +148,7 @@ export function CallRules() {
         <li>No compartas tu teléfono, tu dirección ni tus redes.</li>
         <li>Ten a la mano las preguntas que quieres conversar.</li>
         <li>
-          Si algo te incomoda, puedes salir y usar «Reportar» en cualquier
+          Si algo te incomoda, puedes colgar y usar «Reportar» en cualquier
           momento.
         </li>
       </ul>

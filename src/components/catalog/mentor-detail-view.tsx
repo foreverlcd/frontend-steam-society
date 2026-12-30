@@ -80,6 +80,10 @@ const MESSAGE_IDEAS = [
   "¿Qué te habría gustado saber cuando empezaste?",
 ];
 
+function withIdea(message: string, idea: string): string {
+  return [message.trim(), idea].filter(Boolean).join("\n");
+}
+
 export function MentorDetailView({ mentorId }: { mentorId: string }) {
   const { user, refresh } = useAuth();
   const today = useMemo(() => new Date(), []);
@@ -603,14 +607,12 @@ export function MentorDetailView({ mentorId }: { mentorId: string }) {
                       <button
                         key={idea}
                         type="button"
-                        disabled={message.includes(idea)}
+                        disabled={
+                          message.includes(idea) ||
+                          withIdea(message, idea).length > MESSAGE_MAX_LENGTH
+                        }
                         onClick={() =>
-                          setMessage((current) =>
-                            [current.trim(), idea]
-                              .filter(Boolean)
-                              .join("\n")
-                              .slice(0, MESSAGE_MAX_LENGTH),
-                          )
+                          setMessage((current) => withIdea(current, idea))
                         }
                         className="border-line text-ink hover:border-brand-300 hover:bg-brand-50 focus-visible:ring-brand-500 min-h-11 rounded-xl border bg-white px-3 py-2 text-left text-xs transition focus-visible:ring-2 focus-visible:outline-none disabled:opacity-50"
                       >
