@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
+import { Banner } from "@/components/brand/banner";
 import { MentorCard } from "@/components/catalog/mentor-card";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -192,14 +193,10 @@ export function CatalogView() {
 
   return (
     <div className="mx-auto w-full max-w-6xl px-5 py-8 sm:px-8">
-      <header className="max-w-3xl">
-        <h1 className="text-ink text-3xl font-semibold tracking-tight">
-          Encuentra a tu mentora
-        </h1>
-        <p className="text-muted mt-2 text-base">
-          Abre una para conocerla y ver sus horarios.
-        </p>
-      </header>
+      <Banner
+        title="Encuentra a tu mentora"
+        description="Abre una para conocerla y ver sus horarios."
+      />
 
       <form
         onSubmit={handleSubmit}

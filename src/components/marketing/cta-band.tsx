@@ -18,13 +18,13 @@ export function CtaBand({
 }) {
   return (
     <section className="px-5 pb-20 sm:px-8">
-      <div className="from-brand-800 via-brand-700 to-brand-600 relative mx-auto max-w-6xl overflow-hidden rounded-[2rem] bg-gradient-to-br px-6 py-14 text-center sm:px-12 sm:py-16">
+      <div className="bg-brand-900 relative mx-auto max-w-6xl overflow-hidden rounded-[2rem] px-6 pt-14 pb-20 text-center sm:px-12 sm:pt-16 sm:pb-28">
         <div
           aria-hidden="true"
-          className="bg-accent-500/40 absolute -top-16 -right-10 size-56 rounded-full blur-3xl"
+          className="textile weave absolute inset-x-0 bottom-0 h-6 sm:h-12"
         />
         <div className="relative">
-          <h2 className="mx-auto max-w-2xl text-3xl font-semibold tracking-tight text-balance text-white sm:text-4xl">
+          <h2 className="font-display mx-auto max-w-2xl text-3xl font-bold tracking-tight text-balance text-white sm:text-5xl">
             {title}
           </h2>
           <p className="mx-auto mt-4 max-w-xl text-base leading-7 text-white/80">

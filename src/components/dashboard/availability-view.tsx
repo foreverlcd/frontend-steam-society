@@ -262,7 +262,7 @@ export function AvailabilityView() {
             ) : null}
           </div>
 
-          <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_18rem]">
+          <div className="grid items-start gap-6 min-[88rem]:grid-cols-[minmax(0,1fr)_18rem]">
             <ul className="border-line divide-line divide-y rounded-2xl border bg-white">
               {WEEKDAYS.map(({ value, label }) => {
                 const dayRules = rules
@@ -352,7 +352,7 @@ export function AvailabilityView() {
                                 label,
                               )
                             }
-                            className="text-brand-700 focus-visible:ring-brand-500 ml-9 min-h-11 rounded-lg text-sm font-semibold focus-visible:ring-2 focus-visible:outline-none lg:mb-3 lg:ml-0"
+                            className="text-brand-700 focus-visible:ring-brand-500 ml-9 min-h-11 rounded-lg text-sm font-semibold focus-visible:ring-2 focus-visible:outline-none lg:mb-3 lg:ml-0 lg:whitespace-nowrap"
                           >
                             Agregar otra hora
                             <span className="sr-only">

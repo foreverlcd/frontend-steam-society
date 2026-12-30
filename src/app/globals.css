@@ -121,3 +121,334 @@
     @apply text-ink font-semibold;
   }
 }
+
+/* Bricolage Grotesque carries the headings of the public pages. */
+@theme inline {
+  --font-display: var(--font-bricolage), var(--font-sans);
+}
+
+@layer components {
+  /* Stepped diamonds, after Andean weaving. Put it over a dark background. */
+  .textile {
+    background-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='48' height='48' viewBox='0 0 12 12' shape-rendering='crispEdges'><path fill='%235eead4' d='M1 0h1v1h-1zM10 0h1v1h-1zM0 1h1v1h-1zM11 1h1v1h-1zM0 10h1v1h-1zM11 10h1v1h-1zM1 11h1v1h-1zM10 11h1v1h-1z'/><path fill='%23a875ff' d='M3 0h1v1h-1zM4 0h1v1h-1zM7 0h1v1h-1zM8 0h1v1h-1zM2 1h1v1h-1zM3 1h1v1h-1zM8 1h1v1h-1zM9 1h1v1h-1zM1 2h1v1h-1zM2 2h1v1h-1zM9 2h1v1h-1zM10 2h1v1h-1zM0 3h1v1h-1zM1 3h1v1h-1zM10 3h1v1h-1zM11 3h1v1h-1zM0 4h1v1h-1zM11 4h1v1h-1zM0 7h1v1h-1zM11 7h1v1h-1zM0 8h1v1h-1zM1 8h1v1h-1zM10 8h1v1h-1zM11 8h1v1h-1zM1 9h1v1h-1zM2 9h1v1h-1zM9 9h1v1h-1zM10 9h1v1h-1zM2 10h1v1h-1zM3 10h1v1h-1zM8 10h1v1h-1zM9 10h1v1h-1zM3 11h1v1h-1zM4 11h1v1h-1zM7 11h1v1h-1zM8 11h1v1h-1z'/><path fill='%23f97362' d='M5 1h1v1h-1zM6 1h1v1h-1zM4 2h1v1h-1zM5 2h1v1h-1zM6 2h1v1h-1zM7 2h1v1h-1zM3 3h1v1h-1zM4 3h1v1h-1zM7 3h1v1h-1zM8 3h1v1h-1zM2 4h1v1h-1zM3 4h1v1h-1zM8 4h1v1h-1zM9 4h1v1h-1zM1 5h1v1h-1zM2 5h1v1h-1zM9 5h1v1h-1zM10 5h1v1h-1zM1 6h1v1h-1zM2 6h1v1h-1zM9 6h1v1h-1zM10 6h1v1h-1zM2 7h1v1h-1zM3 7h1v1h-1zM8 7h1v1h-1zM9 7h1v1h-1zM3 8h1v1h-1zM4 8h1v1h-1zM7 8h1v1h-1zM8 8h1v1h-1zM4 9h1v1h-1zM5 9h1v1h-1zM6 9h1v1h-1zM7 9h1v1h-1zM5 10h1v1h-1zM6 10h1v1h-1z'/><path fill='%23fef3c7' d='M5 4h1v1h-1zM6 4h1v1h-1zM4 5h1v1h-1zM5 5h1v1h-1zM6 5h1v1h-1zM7 5h1v1h-1zM4 6h1v1h-1zM5 6h1v1h-1zM6 6h1v1h-1zM7 6h1v1h-1zM5 7h1v1h-1zM6 7h1v1h-1z'/></svg>");
+    background-size: 3rem 3rem;
+    image-rendering: pixelated;
+  }
+}
+
+/*
+ * Landing: photos that gather, areas that slide and steps that stack, driven
+ * by scroll with CSS only. Without support, or with reduced motion, every
+ * block shows in its final, ordered place.
+ */
+@layer components {
+  .gather-row {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.75rem;
+    @media (width >= 48rem) {
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+      gap: 1rem;
+    }
+  }
+
+  .areas-track {
+    display: flex;
+    gap: 1.25rem;
+    overflow-x: auto;
+    scroll-snap-type: x proximity;
+    padding: 0.5rem 1.25rem 1.5rem;
+  }
+
+  .areas-track > * {
+    flex: none;
+    width: min(80vw, 30rem);
+    scroll-snap-align: center;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) and (animation-range: contain) {
+    /* 1. Portraits scattered around the headline settle into a row. */
+    .gather {
+      height: 230vh;
+      view-timeline: --gather block;
+      --w: 27vw;
+      --g: 0.75rem;
+      --h: calc(var(--w) * 4 / 3);
+    }
+
+    .gather-stage {
+      position: sticky;
+      top: 0;
+      height: 100svh;
+      overflow: clip;
+    }
+
+    .gather-intro,
+    .gather-outro {
+      position: absolute;
+      inset-inline: 0;
+      z-index: 1;
+    }
+
+    .gather-intro {
+      top: 53%;
+      translate: 0 -50%;
+      animation: gather-leave linear both;
+      animation-timeline: --gather;
+      animation-range: contain 0% contain 38%;
+    }
+
+    .gather-outro {
+      top: 6.5rem;
+      animation: gather-arrive linear both;
+      animation-timeline: --gather;
+      animation-range: contain 40% contain 72%;
+    }
+
+    .gather-row {
+      display: block;
+    }
+
+    .gather-row > * {
+      position: absolute;
+      top: 63%;
+      left: 50%;
+      width: var(--w);
+      animation: gather-settle cubic-bezier(0.4, 0, 0.2, 1) both;
+      animation-timeline: --gather;
+      animation-range: contain 4% contain 78%;
+    }
+
+    .gather-row > :nth-child(1) {
+      --c: -1;
+      --r: -0.5;
+      --x: -37vw;
+      --y: -47svh;
+      --a: -8deg;
+    }
+    .gather-row > :nth-child(2) {
+      --c: 0;
+      --r: -0.5;
+      --x: 0vw;
+      --y: -50svh;
+      --a: 3deg;
+    }
+    .gather-row > :nth-child(3) {
+      --c: 1;
+      --r: -0.5;
+      --x: 37vw;
+      --y: -46svh;
+      --a: 7deg;
+    }
+    .gather-row > :nth-child(4) {
+      --c: -1;
+      --r: 0.5;
+      --x: -36vw;
+      --y: 29svh;
+      --a: 6deg;
+    }
+    .gather-row > :nth-child(5) {
+      --c: 0;
+      --r: 0.5;
+      --x: 1vw;
+      --y: 32svh;
+      --a: -4deg;
+    }
+    .gather-row > :nth-child(6) {
+      --c: 1;
+      --r: 0.5;
+      --x: 37vw;
+      --y: 28svh;
+      --a: -7deg;
+    }
+
+    /* Small phones: leave the headline clear. */
+    @media (width < 48rem) and (height < 44rem) {
+      .gather-row > :nth-child(-n + 3) {
+        --y: -57svh;
+      }
+
+      .gather-row > :nth-child(n + 4) {
+        --y: 41svh;
+      }
+
+      .gather-outro {
+        top: 5rem;
+      }
+    }
+
+    @media (width >= 48rem) {
+      .gather {
+        --w: min(14vw, 30svh);
+        --g: 1.25rem;
+      }
+
+      .gather-row > :nth-child(1) {
+        --c: -2.5;
+        --r: 0;
+        --x: -40vw;
+        --y: -33svh;
+        --a: -7deg;
+      }
+      .gather-row > :nth-child(2) {
+        --c: -1.5;
+        --r: 0;
+        --x: -34vw;
+        --y: 19svh;
+        --a: 5deg;
+      }
+      .gather-row > :nth-child(3) {
+        --c: -0.5;
+        --r: 0;
+        --x: -45vw;
+        --y: 1svh;
+        --a: -3deg;
+        --s: 0.62;
+      }
+      .gather-row > :nth-child(4) {
+        --c: 0.5;
+        --r: 0;
+        --x: 45vw;
+        --y: -9svh;
+        --a: 4deg;
+        --s: 0.62;
+      }
+      .gather-row > :nth-child(5) {
+        --c: 1.5;
+        --r: 0;
+        --x: 39vw;
+        --y: -37svh;
+        --a: 6deg;
+      }
+      .gather-row > :nth-child(6) {
+        --c: 2.5;
+        --r: 0;
+        --x: 35vw;
+        --y: 18svh;
+        --a: -6deg;
+      }
+    }
+
+    /* 2. The five areas cross the screen sideways. */
+    .areas {
+      height: 320vh;
+      view-timeline: --areas block;
+    }
+
+    .areas-stage {
+      position: sticky;
+      top: 0;
+      height: 100svh;
+      overflow: clip;
+    }
+
+    .areas-track {
+      width: max-content;
+      overflow: visible;
+      padding-inline: max(1.25rem, calc((100vw - 72rem) / 2 + 2rem));
+      animation: areas-slide linear both;
+      animation-timeline: --areas;
+      animation-range: contain 5% contain 95%;
+    }
+
+    /* 3. A step shrinks a little when the next one covers it. */
+    .steps {
+      view-timeline: --steps block;
+    }
+
+    .steps > * {
+      transform-origin: 50% 0;
+      animation: step-back linear both;
+      animation-timeline: --steps;
+      animation-range: exit-crossing calc(var(--i) * 25%) exit-crossing
+        calc((var(--i) + 1) * 25%);
+    }
+
+    .steps > :last-child {
+      animation: none;
+    }
+
+    /* 4. The group photo opens like a curtain. */
+    .reveal {
+      animation: reveal-open linear both;
+      animation-timeline: view();
+      animation-range: entry 20% cover 48%;
+    }
+
+    .rise {
+      animation: rise linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 90%;
+    }
+
+    .weave {
+      animation: weave linear both;
+      animation-timeline: view();
+    }
+  }
+}
+
+@keyframes gather-settle {
+  from {
+    transform: translate(calc(-50% + var(--x)), calc(-50% + var(--y)))
+      rotate(var(--a)) scale(var(--s, 1));
+  }
+  to {
+    transform: translate(
+      calc(-50% + var(--c) * (var(--w) + var(--g))),
+      calc(-50% + var(--r) * (var(--h) + var(--g)))
+    );
+  }
+}
+
+@keyframes gather-leave {
+  to {
+    opacity: 0;
+    transform: translateY(-6rem);
+    visibility: hidden;
+  }
+}
+
+@keyframes gather-arrive {
+  from {
+    opacity: 0;
+    transform: translateY(2rem);
+    visibility: hidden;
+  }
+}
+
+@keyframes areas-slide {
+  to {
+    transform: translateX(calc(100vw - 100%));
+  }
+}
+
+@keyframes step-back {
+  to {
+    transform: scale(calc(0.88 + var(--i) * 0.03));
+  }
+}
+
+@keyframes reveal-open {
+  from {
+    clip-path: inset(18% 24% round 3rem);
+  }
+  to {
+    clip-path: inset(0 0 round 2rem);
+  }
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(3rem);
+  }
+}
+
+@keyframes weave {
+  to {
+    background-position: 24rem 0;
+  }
+}
