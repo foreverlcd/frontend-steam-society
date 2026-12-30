@@ -2,19 +2,15 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { NextSessionCard } from "@/components/dashboard/next-session-card";
 import { Alert } from "@/components/ui/alert";
-import { Badge, type BadgeTone } from "@/components/ui/badge";
-import { Button, buttonClassName } from "@/components/ui/button";
+import { buttonClassName } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { listBookings } from "@/lib/api/bookings";
 import { isApiError } from "@/lib/api/client";
 import { getErrorMessage, isUnauthorized } from "@/lib/api/errors";
 import { getOnboarding } from "@/lib/api/onboarding";
-import {
-  getProfile,
-  submitMentorProfile,
-  type MentorProfile,
-} from "@/lib/api/profiles";
+import { getProfile, type MentorProfile } from "@/lib/api/profiles";
 import { getAvailability, listOfferings } from "@/lib/api/scheduling";
 import { useAuth } from "@/lib/auth/auth-context";
 import { cn } from "@/lib/cn";
@@ -30,23 +26,13 @@ interface ActivationState {
 
 type Status = "loading" | "ready" | "error";
 
-const REVIEW_BADGES: Record<
-  MentorProfile["status"],
-  { label: string; tone: BadgeTone }
-> = {
-  draft: { label: "Borrador", tone: "neutral" },
-  pending_review: { label: "En revisión", tone: "brand" },
-  approved: { label: "Aprobado", tone: "success" },
-  rejected: { label: "Requiere cambios", tone: "danger" },
-  suspended: { label: "Suspendido", tone: "danger" },
-};
-
 const REVIEW_DESCRIPTIONS: Record<MentorProfile["status"], string> = {
-  draft: "Nuestro equipo lo revisa antes de publicarlo.",
-  pending_review: "Ya lo recibimos. Vuelve aquí para ver el resultado.",
-  approved: "Tu perfil fue aprobado.",
+  draft: "Lo revisamos antes de mostrarlo a las chicas.",
+  pending_review:
+    "Ya lo tenemos y lo estamos revisando. No tienes que hacer nada más por ahora: entra de vez en cuando para ver si ya está aprobado.",
+  approved: "Aprobado.",
   rejected: "Haz los cambios que te pedimos y vuelve a enviarlo.",
-  suspended: "Tu perfil está suspendido.",
+  suspended: "Tu perfil está suspendido. Escríbenos desde Ayuda.",
 };
 
 interface ChecklistStep {
@@ -59,8 +45,6 @@ interface ChecklistStep {
   href?: string;
   cta?: string;
 }
-
-const SUBMIT_STEP_INDEX = 2;
 
 const REQUESTS_PAGE_SIZE = 50;
 const REQUESTS_MAX_PAGES = 4;
@@ -110,8 +94,6 @@ export function MentorChecklist() {
   const [status, setStatus] = useState<Status>("loading");
   const [error, setError] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
-  const [submitting, setSubmitting] = useState(false);
-  const [submitError, setSubmitError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!user || user.role !== "mentor") {
@@ -201,64 +183,48 @@ export function MentorChecklist() {
 
   const { profile } = state;
   const reviewStatus = profile?.status ?? "draft";
-  const badge = REVIEW_BADGES[reviewStatus];
   const approved = reviewStatus === "approved";
-  const canSubmit =
-    state.profileComplete &&
-    (reviewStatus === "draft" || reviewStatus === "rejected");
+  const introduced = Boolean(profile?.headline?.trim() && profile?.bio?.trim());
 
-  const approvalLock = approved
-    ? undefined
-    : reviewStatus === "suspended"
-      ? "No disponible"
-      : "Se abre cuando aprobemos tu perfil";
-
-  // Mirrors the API: submitting needs the questionnaire, and offerings and
-  // availability can only be saved once the profile is approved.
+  // Mirrors the API: submitting needs the questions, and the schedule can only
+  // be saved once the profile is approved.
   const steps: ChecklistStep[] = [
     {
-      title: "Responde el cuestionario",
-      description:
-        "Tu experiencia, áreas e idioma. Es obligatorio para enviar tu perfil.",
+      title: "Responde las preguntas",
+      description: "A qué te dedicas y en qué puedes ayudar.",
       done: state.profileComplete,
       href: "/onboarding",
       cta: "Responder",
     },
     {
-      title: "Escribe tu presentación",
-      description:
-        "Un titular y una biografía: es lo que leerán las mentoradas.",
-      done: Boolean(profile?.headline?.trim() && profile?.bio?.trim()),
-      href: "/dashboard/profile",
-      cta: "Escribir",
+      title: "Preséntate",
+      description: "Lo que leerán las chicas antes de elegirte.",
+      done: introduced,
+      href: "/onboarding",
+      cta: "Escribir mi presentación",
+      locked: state.profileComplete ? undefined : "Primero las preguntas",
     },
     {
-      title: "Envía tu perfil a revisión",
+      title: "Revisión de tu perfil",
       description: REVIEW_DESCRIPTIONS[reviewStatus],
       done: approved,
-      waiting: reviewStatus === "pending_review",
+      waiting:
+        reviewStatus === "pending_review" || reviewStatus === "suspended",
+      href: "/onboarding",
+      cta: "Enviar mi perfil",
       locked:
-        reviewStatus === "suspended"
-          ? "No disponible"
-          : state.profileComplete
-            ? undefined
-            : "Primero responde el cuestionario",
+        state.profileComplete && introduced ? undefined : "Primero preséntate",
     },
     {
-      title: "Crea una oferta activa",
-      description: "Define la sesión que ofreces y su duración.",
-      done: state.hasActiveOffering,
-      href: "/dashboard/offerings",
-      cta: "Crear oferta",
-      locked: approvalLock,
-    },
-    {
-      title: "Define tu disponibilidad",
-      description: "Indica tus horarios semanales.",
-      done: state.hasAvailability,
-      href: "/dashboard/availability",
-      cta: "Definir horarios",
-      locked: approvalLock,
+      title: "Elige tus horarios",
+      description: "Qué días y a qué hora puedes conversar.",
+      done: state.hasActiveOffering && state.hasAvailability,
+      // With a schedule already saved, only the session type is missing.
+      href: state.hasAvailability
+        ? "/dashboard/offerings"
+        : "/onboarding/schedule",
+      cta: state.hasAvailability ? "Crear una charla" : "Elegir mis horarios",
+      locked: approved ? undefined : "Se abre cuando aprobemos tu perfil",
     },
   ];
   const doneCount = steps.filter((step) => step.done).length;
@@ -266,145 +232,128 @@ export function MentorChecklist() {
   const nextIndex = steps.findIndex(
     (step) => !step.done && !step.locked && !step.waiting,
   );
+  const requests =
+    state.pendingRequests > 0 ? (
+      <PendingRequests
+        count={state.pendingRequests}
+        capped={state.pendingRequestsCapped}
+      />
+    ) : null;
 
-  async function handleSubmitProfile() {
-    setSubmitting(true);
-    setSubmitError(null);
-
-    try {
-      const response = await submitMentorProfile();
-      setState((current) =>
-        current ? { ...current, profile: response.profile } : current,
-      );
-    } catch (caught: unknown) {
-      if (isUnauthorized(caught)) {
-        void refresh();
-      }
-
-      setSubmitError(getErrorMessage(caught));
-    } finally {
-      setSubmitting(false);
-    }
+  if (allDone) {
+    return (
+      <div className="space-y-5">
+        {requests}
+        <NextSessionCard hideEmpty={state.pendingRequests > 0} />
+      </div>
+    );
   }
 
   return (
-    <section className="border-line rounded-3xl border bg-white p-6 shadow-sm">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <p className="text-brand-700 text-xs font-semibold tracking-[0.18em] uppercase">
-            Activación
-          </p>
-          <h2 className="text-ink mt-2 text-xl font-semibold tracking-tight">
-            {allDone ? "Tu perfil está listo" : "Prepara tu perfil de mentora"}
-          </h2>
-          <p className="text-muted mt-1 text-sm">
-            {doneCount} de {steps.length} pasos completados
-          </p>
-        </div>
-        <Badge tone={badge.tone}>{badge.label}</Badge>
-      </div>
+    <div className="space-y-5">
+      {requests}
+      <section className="border-line rounded-3xl border bg-white p-5 shadow-sm sm:p-6">
+        <h2 className="text-ink text-xl font-semibold tracking-tight">
+          Te faltan {steps.length - doneCount} de {steps.length} pasos para
+          empezar
+        </h2>
 
-      {state.pendingRequests > 0 ? (
-        <Alert tone="info" className="mt-4">
-          Tienes {state.pendingRequests}
-          {state.pendingRequestsCapped ? " o más" : ""}{" "}
-          {state.pendingRequests === 1 && !state.pendingRequestsCapped
-            ? "solicitud por responder"
-            : "solicitudes por responder"}
-          .{" "}
-          <Link href="/dashboard/bookings" className="font-semibold underline">
-            Ver reservas
-          </Link>
-        </Alert>
-      ) : null}
+        {reviewStatus === "rejected" && profile?.rejectionReason ? (
+          <Alert tone="error" className="mt-4">
+            Te pedimos este cambio: {profile.rejectionReason}
+          </Alert>
+        ) : null}
 
-      {reviewStatus === "rejected" && profile?.rejectionReason ? (
-        <Alert tone="error" className="mt-4">
-          Motivo del rechazo: {profile.rejectionReason}
-        </Alert>
-      ) : null}
+        <ol className="mt-5 space-y-3">
+          {steps.map((step, index) => {
+            const isNext = index === nextIndex;
 
-      {submitError ? (
-        <Alert tone="error" className="mt-4">
-          {submitError}
-        </Alert>
-      ) : null}
-
-      <ol className="mt-5 space-y-3">
-        {steps.map((step, index) => {
-          const isNext = index === nextIndex;
-          const isSubmitStep = index === SUBMIT_STEP_INDEX;
-
-          return (
-            <li
-              key={step.title}
-              aria-current={isNext ? "step" : undefined}
-              className={cn(
-                "flex flex-col gap-3 rounded-2xl border p-4 sm:flex-row sm:items-center",
-                isNext ? "border-brand-500 bg-brand-50/50" : "border-line",
-              )}
-            >
-              <div className="flex min-w-0 flex-1 items-start gap-3">
-                <span
-                  aria-hidden="true"
-                  className={cn(
-                    "flex size-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold",
-                    step.done
-                      ? "bg-success-50 text-success-700"
-                      : isNext
-                        ? "bg-brand-600 text-white"
-                        : "bg-canvas text-muted",
-                  )}
-                >
-                  {step.done ? "✓" : index + 1}
-                </span>
-                <div className="min-w-0">
-                  <p className="text-ink text-sm font-semibold">
-                    {step.title}
-                    <span className="sr-only">
-                      {step.done ? " (hecho)" : " (pendiente)"}
-                    </span>
-                  </p>
-                  <p className="text-muted mt-0.5 text-xs leading-5">
-                    {step.description}
-                  </p>
-                  {!step.done && step.locked ? (
-                    <p className="text-ink mt-1 text-xs font-medium">
-                      {step.locked}
+            return (
+              <li
+                key={step.title}
+                aria-current={isNext ? "step" : undefined}
+                className={cn(
+                  "rounded-2xl border p-4",
+                  isNext || step.waiting
+                    ? "border-brand-500 bg-brand-50/50"
+                    : "border-line",
+                )}
+              >
+                <div className="flex items-start gap-3">
+                  <span
+                    aria-hidden="true"
+                    className={cn(
+                      "flex size-7 shrink-0 items-center justify-center rounded-full text-sm font-semibold",
+                      step.done
+                        ? "bg-success-50 text-success-700"
+                        : isNext
+                          ? "bg-brand-600 text-white"
+                          : "bg-canvas text-muted",
+                    )}
+                  >
+                    {step.done ? "✓" : index + 1}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-ink text-base font-semibold">
+                      {step.title}
+                      <span className="sr-only">
+                        {step.done ? " (hecho)" : " (pendiente)"}
+                      </span>
                     </p>
-                  ) : null}
+                    {step.done ? null : (
+                      <p className="text-muted mt-0.5 text-sm leading-6">
+                        {step.locked && !step.waiting
+                          ? step.locked
+                          : step.description}
+                      </p>
+                    )}
+                  </div>
                 </div>
-              </div>
+                {isNext && step.href ? (
+                  <Link
+                    href={step.href}
+                    className={buttonClassName({
+                      size: "lg",
+                      className: "mt-4 w-full",
+                    })}
+                  >
+                    {step.cta}
+                  </Link>
+                ) : null}
+              </li>
+            );
+          })}
+        </ol>
+      </section>
+    </div>
+  );
+}
 
-              {isSubmitStep && canSubmit ? (
-                <Button
-                  type="button"
-                  size="sm"
-                  variant={isNext ? "primary" : "secondary"}
-                  className="min-h-11 shrink-0"
-                  loading={submitting}
-                  onClick={() => void handleSubmitProfile()}
-                >
-                  Enviar a revisión
-                </Button>
-              ) : null}
-
-              {step.href && !step.done && !step.locked ? (
-                <Link
-                  href={step.href}
-                  className={buttonClassName({
-                    size: "sm",
-                    variant: isNext ? "primary" : "secondary",
-                    className: "min-h-11 shrink-0",
-                  })}
-                >
-                  {step.cta}
-                </Link>
-              ) : null}
-            </li>
-          );
+function PendingRequests({
+  count,
+  capped,
+}: {
+  count: number;
+  capped: boolean;
+}) {
+  return (
+    <section className="border-brand-500 bg-brand-50 rounded-3xl border p-5 sm:p-6">
+      <h2 className="text-ink text-xl font-semibold tracking-tight">
+        Tienes {count}
+        {capped ? " o más" : ""}{" "}
+        {count === 1 && !capped
+          ? "solicitud por responder"
+          : "solicitudes por responder"}
+      </h2>
+      <Link
+        href="/dashboard/bookings"
+        className={buttonClassName({
+          size: "lg",
+          className: "mt-4 w-full sm:w-auto",
         })}
-      </ol>
+      >
+        Responder
+      </Link>
     </section>
   );
 }

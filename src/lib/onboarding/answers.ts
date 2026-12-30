@@ -1,6 +1,5 @@
 import type {
   OnboardingArea,
-  OnboardingLanguage,
   OnboardingOptions,
   OnboardingQuestion,
   OnboardingStep,
@@ -40,20 +39,6 @@ export function getAreaChildren(
   parentId: string,
 ): OnboardingArea[] {
   return areas.filter((area) => area.parentId === parentId);
-}
-
-export function findAreaName(
-  areas: OnboardingArea[],
-  areaId: string,
-): string | null {
-  return areas.find((area) => area.id === areaId)?.name ?? null;
-}
-
-export function findLanguageName(
-  languages: OnboardingLanguage[],
-  code: string,
-): string | null {
-  return languages.find((language) => language.code === code)?.name ?? null;
 }
 
 export function isValidUrl(value: string): boolean {
@@ -160,15 +145,16 @@ export function validateQuestion(
       const selected = getStringArrayAnswer(answers, question.code);
 
       if (!primaryAreaId) {
-        return question.required ? "Elige un área principal primero." : null;
+        return question.required ? "Elige un área primero." : null;
       }
 
-      if (question.required && selected.length === 0) {
-        return "Elige al menos una subárea.";
+      // The API takes an area only together with its topics.
+      if (selected.length === 0) {
+        return "Elige al menos un tema.";
       }
 
       if (question.maxSelections && selected.length > question.maxSelections) {
-        return `Elige hasta ${question.maxSelections} subáreas.`;
+        return `Elige hasta ${question.maxSelections} temas.`;
       }
 
       const validAreaIds = new Set(
@@ -176,7 +162,7 @@ export function validateQuestion(
       );
 
       if (selected.some((areaId) => !validAreaIds.has(areaId))) {
-        return "Elige subáreas del área principal.";
+        return "Elige temas de tu área.";
       }
 
       return null;
@@ -349,18 +335,6 @@ export function buildAnswersPayload(
   return payload;
 }
 
-export function findFirstStepWithMissing(
-  steps: OnboardingStep[],
-  missing: string[],
-): number {
-  const missingCodes = new Set(missing);
-  const index = steps.findIndex((step) =>
-    step.questions.some((question) => missingCodes.has(question.code)),
-  );
-
-  return index >= 0 ? index : 0;
-}
-
 export function getMissingQuestionLabels(
   steps: OnboardingStep[],
   missing: string[],
@@ -374,15 +348,4 @@ export function getMissingQuestionLabels(
   }
 
   return missing.map((code) => labels.get(code) ?? code);
-}
-
-export function isStepComplete(
-  step: OnboardingStep,
-  missing: string[],
-): boolean {
-  const missingCodes = new Set(missing);
-
-  return !step.questions.some(
-    (question) => question.required && missingCodes.has(question.code),
-  );
 }

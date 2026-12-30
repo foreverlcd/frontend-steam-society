@@ -57,7 +57,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [status, setStatus] = useState<AuthStatus>("loading");
   const [error, setError] = useState<string | null>(null);
+  const userRef = useRef<AuthUser | null>(null);
   const refreshController = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    userRef.current = user;
+  }, [user]);
 
   const cancelRefresh = useCallback(() => {
     refreshController.current?.abort();
@@ -77,7 +82,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return;
       }
 
-      setUser(currentUser);
+      // Same data, same object: effects that depend on the user stay quiet.
+      setUser((previous) =>
+        JSON.stringify(previous) === JSON.stringify(currentUser)
+          ? previous
+          : currentUser,
+      );
       setStatus("authenticated");
       setError(null);
     } catch (caught) {
@@ -91,6 +101,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setError(null);
         return;
       }
+
+      // A network hiccup must not close the screen of someone signed in.
+      if (userRef.current) return;
 
       setUser(null);
       setError(getErrorMessage(caught));

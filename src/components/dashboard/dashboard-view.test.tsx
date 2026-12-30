@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "@/lib/api/client";
 import { DashboardView } from "./dashboard-view";
@@ -8,7 +8,6 @@ const mocks = vi.hoisted(() => ({
   refresh: vi.fn(),
   listBookings: vi.fn(),
   getProfile: vi.fn(),
-  submitMentorProfile: vi.fn(),
   getOnboarding: vi.fn(),
   listOfferings: vi.fn(),
   getAvailability: vi.fn(),
@@ -41,10 +40,6 @@ vi.mock("@/lib/auth/auth-context", () => {
   };
 });
 
-vi.mock("@/components/onboarding/onboarding-card", () => ({
-  OnboardingCard: () => <div>Tus intereses</div>,
-}));
-
 vi.mock("@/components/dashboard/recommendations-section", () => ({
   RecommendationsSection: () => <div>Recomendaciones</div>,
 }));
@@ -59,7 +54,6 @@ vi.mock("@/lib/api/onboarding", () => ({
 
 vi.mock("@/lib/api/profiles", () => ({
   getProfile: mocks.getProfile,
-  submitMentorProfile: mocks.submitMentorProfile,
 }));
 
 vi.mock("@/lib/api/scheduling", () => ({
@@ -177,13 +171,12 @@ describe("DashboardView", () => {
     render(<DashboardView />);
 
     expect(
-      await screen.findByText("Prepara tu perfil de mentora"),
+      await screen.findByText(/Te faltan 3 de 4 pasos|Te faltan 2 de 4 pasos/),
     ).toBeInTheDocument();
-    expect(screen.getByText("Borrador")).toBeInTheDocument();
-    expect(screen.getByText("Responde el cuestionario").textContent).toContain(
+    expect(screen.getByText("Responde las preguntas").textContent).toContain(
       "(hecho)",
     );
-    expect(screen.getByText("Crea una oferta activa").textContent).toContain(
+    expect(screen.getByText("Elige tus horarios").textContent).toContain(
       "(pendiente)",
     );
     expect(screen.queryByText(/por responder/)).not.toBeInTheDocument();
@@ -198,7 +191,7 @@ describe("DashboardView", () => {
 
     render(<DashboardView />);
 
-    const step = await screen.findByText("Responde el cuestionario");
+    const step = await screen.findByText("Responde las preguntas");
     expect(step.textContent).toContain("(pendiente)");
   });
 
@@ -248,7 +241,9 @@ describe("DashboardView", () => {
     render(<DashboardView />);
 
     expect(await screen.findByText(/Falta una foto clara/)).toBeInTheDocument();
-    expect(screen.getByText("Requiere cambios")).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: "Enviar mi perfil" }),
+    ).toHaveAttribute("href", "/onboarding");
     expect(screen.getByText(/2 solicitudes por responder/)).toBeInTheDocument();
   });
 
@@ -265,8 +260,9 @@ describe("DashboardView", () => {
 
     render(<DashboardView />);
 
-    expect(await screen.findByText("Tu perfil está listo")).toBeInTheDocument();
-    expect(screen.getByText("Aprobado")).toBeInTheDocument();
+    expect(
+      await screen.findByText(/Ya pueden encontrarte/),
+    ).toBeInTheDocument();
     expect(screen.queryByText(/\(pendiente\)/)).not.toBeInTheDocument();
   });
 
@@ -286,7 +282,7 @@ describe("DashboardView", () => {
 
     render(<DashboardView />);
 
-    const step = await screen.findByText("Responde el cuestionario");
+    const step = await screen.findByText("Responde las preguntas");
     expect(step.textContent).toContain("(pendiente)");
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
@@ -303,33 +299,22 @@ describe("DashboardView", () => {
     expect(
       await screen.findByRole("link", { name: "Responder" }),
     ).toHaveAttribute("href", "/onboarding");
-    expect(screen.queryByText("Tus intereses")).not.toBeInTheDocument();
+    // Only one thing to do at a time.
+    expect(screen.getAllByRole("link")).toHaveLength(1);
     expect(
-      screen.queryByRole("button", { name: "Enviar a revisión" }),
-    ).not.toBeInTheDocument();
-    expect(
-      screen.queryByRole("link", { name: "Crear oferta" }),
-    ).not.toBeInTheDocument();
-    expect(
-      screen.getAllByText("Se abre cuando aprobemos tu perfil"),
-    ).toHaveLength(2);
+      screen.getByText("Se abre cuando aprobemos tu perfil"),
+    ).toBeInTheDocument();
   });
 
-  it("submits the profile for review from the checklist", async () => {
+  it("sends an approved mentor to choose the schedule", async () => {
     mocks.role = "mentor";
-    mocks.submitMentorProfile.mockResolvedValue(
-      mentorProfile({ status: "pending_review" }),
-    );
+    mocks.getProfile.mockResolvedValue(mentorProfile({ status: "approved" }));
 
     render(<DashboardView />);
-    fireEvent.click(
-      await screen.findByRole("button", { name: "Enviar a revisión" }),
-    );
 
-    expect(await screen.findByText("En revisión")).toBeInTheDocument();
     expect(
-      screen.queryByRole("button", { name: "Enviar a revisión" }),
-    ).not.toBeInTheDocument();
+      await screen.findByRole("link", { name: "Elegir mis horarios" }),
+    ).toHaveAttribute("href", "/onboarding/schedule");
   });
 
   it("shows an error with retry when the checklist cannot load", async () => {

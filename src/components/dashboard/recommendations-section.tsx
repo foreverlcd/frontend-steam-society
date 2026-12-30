@@ -76,26 +76,12 @@ export function RecommendationsSection() {
 
   return (
     <section className="border-line rounded-3xl border bg-white p-6 shadow-sm">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-        <div>
-          <p className="text-brand-700 text-xs font-semibold tracking-[0.18em] uppercase">
-            Recomendaciones
-          </p>
-          <h2 className="text-ink mt-2 text-xl font-semibold tracking-tight">
-            Mentoras afines a ti
-          </h2>
-          <p className="text-muted mt-2 max-w-xl text-sm leading-6">
-            Calculadas con las respuestas de tus intereses: áreas, idioma, nivel
-            y disponibilidad.
-          </p>
-        </div>
-        <Link
-          href="/mentors"
-          className={buttonClassName({ variant: "secondary", size: "sm" })}
-        >
-          Ver catálogo completo
-        </Link>
-      </div>
+      <h2 className="text-ink text-xl font-semibold tracking-tight">
+        Mentoras para ti
+      </h2>
+      <p className="text-muted mt-1 text-base leading-7">
+        Las elegimos según tus respuestas. Abre una para ver sus horarios.
+      </p>
 
       {status === "loading" ? (
         <div className="text-muted mt-5 flex items-center gap-3 text-sm">
@@ -106,10 +92,9 @@ export function RecommendationsSection() {
 
       {status === "needs-profile" ? (
         <Alert tone="info" className="mt-5">
-          Completa tus intereses y tu perfil de mentorada para recibir
-          recomendaciones.{" "}
+          Responde unas preguntas para encontrarte mentoras.{" "}
           <Link href="/onboarding" className="font-semibold underline">
-            Completar mis intereses
+            Responder
           </Link>
           .
         </Alert>
@@ -117,8 +102,8 @@ export function RecommendationsSection() {
 
       {status === "empty" ? (
         <p className="border-line text-muted mt-5 rounded-2xl border border-dashed px-5 py-6 text-sm">
-          Aún no hay mentoras compatibles con tu perfil. Mientras tanto, explora
-          el catálogo completo.
+          Todavía no hay una mentora que coincida con tus respuestas, pero
+          puedes conocer a las demás.
         </p>
       ) : null}
 
@@ -129,7 +114,7 @@ export function RecommendationsSection() {
       ) : null}
 
       {status === "ready" ? (
-        <ul className="mt-5 grid gap-4 md:grid-cols-3">
+        <ul className="mt-5 grid gap-4 md:grid-cols-2">
           {items.map((recommendation) => (
             <li key={recommendation.mentorId}>
               <Link
@@ -140,40 +125,46 @@ export function RecommendationsSection() {
                   <h3 className="text-ink text-base font-semibold">
                     {mentorDisplayName(recommendation.mentor)}
                   </h3>
-                  <Badge tone="brand" className="shrink-0 whitespace-nowrap">
-                    {matchLabel(recommendation.score)}
-                  </Badge>
+                  {recommendation.score >= 60 ? (
+                    <Badge tone="brand" className="shrink-0 whitespace-nowrap">
+                      {matchLabel(recommendation.score)}
+                    </Badge>
+                  ) : null}
                 </div>
-                <p className="text-muted mt-1 text-xs">
+                <p className="text-muted mt-1 text-sm">
                   {recommendation.mentor.headline ?? "Mentora STEAM"}
                 </p>
-                <p className="text-muted mt-3 text-sm leading-6">
+                <p className="text-muted mt-3 mb-4 text-sm leading-6">
                   {recommendation.reason}
                 </p>
                 {recommendation.mentor.offerings.length > 0 ? (
-                  <p className="text-brand-700 mt-auto pt-4 text-xs font-semibold">
+                  <p className="text-ink mt-auto text-sm font-semibold">
                     {priceLabel(recommendation.mentor.offerings)}
                   </p>
                 ) : null}
+                {/* The whole card is the link; this makes it look like one. */}
+                <span
+                  aria-hidden="true"
+                  className={buttonClassName({ className: "mt-3 w-full" })}
+                >
+                  Ver horarios
+                </span>
               </Link>
             </li>
           ))}
-          {items.length < RECOMMENDATIONS_LIMIT ? (
-            <li>
-              <Link
-                href="/mentors"
-                className="border-line hover:border-brand-300 hover:bg-brand-50/40 flex h-full flex-col justify-center rounded-2xl border border-dashed p-5 transition"
-              >
-                <span className="text-ink text-base font-semibold">
-                  Conoce a más mentoras
-                </span>
-                <span className="text-muted mt-2 text-sm leading-6">
-                  Explora el catálogo y filtra por el área que te interesa.
-                </span>
-              </Link>
-            </li>
-          ) : null}
         </ul>
+      ) : null}
+
+      {status === "ready" || status === "empty" ? (
+        <Link
+          href="/mentors"
+          className={buttonClassName({
+            variant: "secondary",
+            className: "mt-5 w-full sm:w-auto",
+          })}
+        >
+          Ver todas las mentoras
+        </Link>
       ) : null}
     </section>
   );

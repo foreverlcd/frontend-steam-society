@@ -31,7 +31,7 @@ export function ChoiceCard({
     <label
       htmlFor={id}
       className={cn(
-        "focus-within:ring-brand-500/30 flex cursor-pointer gap-3 rounded-2xl border p-4 transition focus-within:ring-2",
+        "focus-within:ring-brand-500/30 flex min-h-14 cursor-pointer items-center gap-3 rounded-2xl border p-4 transition focus-within:ring-2",
         checked
           ? "border-brand-500 bg-brand-50 ring-brand-500/20 ring-2"
           : "border-line hover:border-brand-300 bg-white",
@@ -48,10 +48,10 @@ export function ChoiceCard({
         aria-invalid={invalid || undefined}
         aria-describedby={describedBy}
         onChange={(event) => onChange(event.target.checked)}
-        className="accent-brand-600 mt-1 size-4 shrink-0"
+        className="accent-brand-600 size-5 shrink-0"
       />
       <span className="min-w-0">
-        <span className="text-ink block text-sm font-semibold">{title}</span>
+        <span className="text-ink block text-base font-medium">{title}</span>
         {description ? (
           <span className="text-muted mt-0.5 block text-xs leading-5">
             {description}

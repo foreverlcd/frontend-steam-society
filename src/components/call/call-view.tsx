@@ -1,5 +1,6 @@
 "use client";
 
+import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
 import {
   useCallback,
@@ -255,7 +256,7 @@ function OpenCall({
     typeof navigator.mediaDevices?.getDisplayMedia === "function";
 
   return (
-    <div className="bg-ink flex h-[calc(100dvh-4rem)] flex-col text-white">
+    <div className="bg-ink flex h-dvh flex-col text-white">
       <div className="flex items-center justify-between gap-3 px-4 py-3 text-sm">
         <div className="min-w-0">
           <p className="truncate font-semibold">{info.offeringTitle}</p>
@@ -607,7 +608,13 @@ function Shell({
   children: ReactNode;
 }) {
   return (
-    <section className="mx-auto max-w-5xl space-y-5 px-5 py-8">
+    <main className="mx-auto max-w-5xl space-y-5 px-5 py-6">
+      <Link
+        href="/dashboard/bookings"
+        className="text-brand-700 hover:bg-brand-50 focus-visible:ring-brand-500 -ml-2 inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2 text-sm font-semibold focus-visible:ring-2 focus-visible:outline-none"
+      >
+        <ArrowLeft aria-hidden="true" className="size-4" /> Mis sesiones
+      </Link>
       {title ? (
         <header>
           <p className="text-brand-700 text-xs font-semibold tracking-wide uppercase">
@@ -620,7 +627,7 @@ function Shell({
         </header>
       ) : null}
       {children}
-    </section>
+    </main>
   );
 }
 
@@ -633,7 +640,7 @@ function BackLink() {
         className: "w-fit",
       })}
     >
-      Ir a mis reservas
+      Ir a mis sesiones
     </Link>
   );
 }

@@ -2,11 +2,9 @@ import { describe, expect, it } from "vitest";
 import type { OnboardingOptions, OnboardingStep } from "@/lib/api/onboarding";
 import {
   buildAnswersPayload,
-  findFirstStepWithMissing,
   getAreaChildren,
   getAreaRoots,
   getMissingQuestionLabels,
-  isStepComplete,
   validateStep,
 } from "./answers";
 
@@ -125,7 +123,7 @@ describe("validateStep", () => {
   it("validates the primary area and its children", () => {
     expect(
       validateStep(steps[1], { primaryAreaId: "tech", areaIds: [] }, options),
-    ).toMatchObject({ areaIds: "Elige al menos una subárea." });
+    ).toMatchObject({ areaIds: "Elige al menos un tema." });
 
     expect(
       validateStep(
@@ -134,7 +132,7 @@ describe("validateStep", () => {
         options,
       ),
     ).toMatchObject({
-      areaIds: "Elige subáreas del área principal.",
+      areaIds: "Elige temas de tu área.",
     });
 
     expect(
@@ -275,21 +273,10 @@ describe("buildAnswersPayload", () => {
 });
 
 describe("onboarding step helpers", () => {
-  it("finds the first step with a missing answer", () => {
-    expect(findFirstStepWithMissing(steps, ["supportTypes"])).toBe(1);
-    expect(findFirstStepWithMissing(steps, ["languageCodes"])).toBe(2);
-    expect(findFirstStepWithMissing(steps, [])).toBe(0);
-  });
-
   it("maps missing codes to readable labels", () => {
     expect(
       getMissingQuestionLabels(steps, ["city", "areaIds", "unknown"]),
     ).toEqual(["Ciudad", "Subáreas", "unknown"]);
-  });
-
-  it("marks a step complete when it has no missing required answers", () => {
-    expect(isStepComplete(steps[0], ["city"])).toBe(false);
-    expect(isStepComplete(steps[0], [])).toBe(true);
   });
 
   it("separates root areas from their children", () => {

@@ -1,9 +1,12 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState } from "react";
+import { MinNoticeCard } from "@/components/dashboard/min-notice-card";
+import { ScheduleTabs } from "@/components/dashboard/schedule-tabs";
+import { HourSelect } from "@/components/forms/hour-select";
+import { TimezoneSelect } from "@/components/forms/timezone-select";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import { getErrorMessage, isUnauthorized } from "@/lib/api/errors";
 import {
@@ -12,68 +15,72 @@ import {
   type AvailabilityRuleInput,
   type Weekday,
 } from "@/lib/api/scheduling";
-import { MinNoticeCard } from "@/components/dashboard/min-notice-card";
 import { useAuth } from "@/lib/auth/auth-context";
+import { DEFAULT_TIMEZONE } from "@/lib/scheduling/timezones";
+import { shiftTime, WEEKDAYS } from "@/lib/scheduling/week";
 
-type Status = "loading" | "ready" | "error";
+type SaveState = "idle" | "saving" | "saved" | "error";
 
 interface DraftRule extends AvailabilityRuleInput {
   key: string;
-  weekday: Weekday;
-  startTime: string;
-  endTime: string;
-  timezone: string;
 }
 
-const WEEKDAYS: Array<{ value: Weekday; label: string }> = [
-  { value: 1, label: "Lunes" },
-  { value: 2, label: "Martes" },
-  { value: 3, label: "Miércoles" },
-  { value: 4, label: "Jueves" },
-  { value: 5, label: "Viernes" },
-  { value: 6, label: "Sábado" },
-  { value: 7, label: "Domingo" },
-];
+const LAST_START = "22:00";
+function dayLabel(weekday?: Weekday): string {
+  return WEEKDAYS.find(({ value }) => value === weekday)?.label ?? "";
+}
 
-function browserTimezone(): string {
-  try {
-    return Intl.DateTimeFormat().resolvedOptions().timeZone || "America/Lima";
-  } catch {
-    return "America/Lima";
+/** Joins hours of the same day that overlap: 5-8 and 7-9 become 5-9. */
+function joinOverlaps(rules: DraftRule[]): DraftRule[] {
+  const joined: DraftRule[] = [];
+
+  for (const rule of [...rules].sort((a, b) =>
+    a.startTime.localeCompare(b.startTime),
+  )) {
+    const index = joined.findIndex(
+      (other) =>
+        other.weekday === rule.weekday &&
+        rule.startTime < other.endTime &&
+        (other.validFrom ?? null) === (rule.validFrom ?? null) &&
+        (other.validTo ?? null) === (rule.validTo ?? null),
+    );
+
+    if (index === -1) {
+      joined.push(rule);
+    } else if (rule.endTime > joined[index].endTime) {
+      joined[index] = { ...joined[index], endTime: rule.endTime };
+    }
   }
+
+  return joined.sort((a, b) => a.weekday - b.weekday);
 }
 
-function newRule(timezone: string): DraftRule {
-  return {
-    key: crypto.randomUUID(),
-    weekday: 1,
-    startTime: "09:00",
-    endTime: "12:00",
-    timezone,
-  };
-}
-
+/** The week at a glance. Every change saves itself, so nothing gets lost. */
 export function AvailabilityView() {
   const { refresh } = useAuth();
-  const [status, setStatus] = useState<Status>("loading");
+  const [status, setStatus] = useState<"loading" | "ready" | "error">(
+    "loading",
+  );
   const [error, setError] = useState<string | null>(null);
-  const [timezone, setTimezone] = useState("America/Lima");
-  const [editingTimezone, setEditingTimezone] = useState(false);
+  const [timezone, setTimezone] = useState(DEFAULT_TIMEZONE);
   const [rules, setRules] = useState<DraftRule[]>([]);
-  const [saving, setSaving] = useState(false);
-  const [notice, setNotice] = useState<string | null>(null);
-  const [formError, setFormError] = useState<string | null>(null);
+  const [saveState, setSaveState] = useState<SaveState>("idle");
+  const [savedWhat, setSavedWhat] = useState("");
+  // Saving replaces the whole week: send changes one after another, in order.
+  const queue = useRef<Promise<void>>(Promise.resolve());
+  const latestSave = useRef(0);
+  // Hours of a day that was turned off, in case it is turned on again.
+  const removed = useRef(new Map<Weekday, DraftRule[]>());
 
   useEffect(() => {
     const controller = new AbortController();
+    const { signal } = controller;
 
-    void getAvailability(controller.signal)
+    void queue.current
+      .then(() => getAvailability(signal))
       .then((response) => {
-        if (controller.signal.aborted) {
-          return;
-        }
-
-        setTimezone(response.timezone?.trim() || browserTimezone());
+        if (signal.aborted) return;
+        setTimezone(response.timezone?.trim() || DEFAULT_TIMEZONE);
         setRules(
           response.rules.map((rule) => ({
             key: rule.id,
@@ -88,291 +95,277 @@ export function AvailabilityView() {
         setStatus("ready");
       })
       .catch((caught: unknown) => {
-        if (controller.signal.aborted) {
-          return;
-        }
-
+        if (signal.aborted) return;
         if (isUnauthorized(caught)) {
           void refresh();
           return;
         }
-
         setError(getErrorMessage(caught));
         setStatus("error");
       });
 
-    return () => controller.abort();
+    return () => {
+      controller.abort();
+      // Next keeps this page alive after leaving it: load it fresh next time.
+      setStatus("loading");
+      setSaveState("idle");
+      setError(null);
+    };
   }, [refresh]);
 
-  function updateRule(key: string, patch: Partial<DraftRule>) {
-    setRules((current) =>
-      current.map((rule) => (rule.key === key ? { ...rule, ...patch } : rule)),
-    );
-    setNotice(null);
-    setFormError(null);
-  }
+  /** `what` names the change, so each one is noticed. */
+  function save(changed: DraftRule[], what: string) {
+    setSavedWhat(what);
+    const next = joinOverlaps(changed);
+    setRules(next);
+    setSaveState("saving");
+    setError(null);
+    latestSave.current += 1;
+    const id = latestSave.current;
 
-  function handleTimezoneChange(value: string) {
-    setTimezone(value);
-    setRules((current) =>
-      current.map((rule) => ({ ...rule, timezone: value })),
-    );
-    setNotice(null);
-    setFormError(null);
-  }
+    queue.current = queue.current.then(async () => {
+      // A newer change already includes this one.
+      if (id !== latestSave.current) return;
 
-  function removeRule(key: string) {
-    setRules((current) => current.filter((rule) => rule.key !== key));
-    setNotice(null);
-  }
-
-  function addRule() {
-    setRules((current) => [...current, newRule(timezone)]);
-    setNotice(null);
-  }
-
-  function applySuggestedSchedule() {
-    setRules(
-      ([1, 2, 3, 4, 5] as Weekday[]).map((weekday) => ({
-        key: crypto.randomUUID(),
-        weekday,
-        startTime: "18:00",
-        endTime: "21:00",
-        timezone,
-      })),
-    );
-    setNotice(null);
-    setFormError(null);
-  }
-
-  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setSaving(true);
-    setFormError(null);
-    setNotice(null);
-
-    try {
-      const response = await replaceAvailability({
-        rules: rules.map((rule) => ({
-          weekday: rule.weekday,
-          startTime: rule.startTime,
-          endTime: rule.endTime,
-          timezone: rule.timezone || timezone,
-          validFrom: rule.validFrom ?? null,
-          validTo: rule.validTo ?? null,
-        })),
-      });
-
-      setTimezone(response.timezone?.trim() || browserTimezone());
-      setRules(
-        response.rules.map((rule) => ({
-          key: rule.id,
-          weekday: rule.weekday,
-          startTime: rule.startTime,
-          endTime: rule.endTime,
-          timezone: rule.timezone,
-          validFrom: rule.validFrom,
-          validTo: rule.validTo,
-        })),
-      );
-      setNotice("Disponibilidad guardada.");
-    } catch (caught: unknown) {
-      if (isUnauthorized(caught)) {
-        void refresh();
+      try {
+        await replaceAvailability({
+          rules: next.map((rule) => ({
+            weekday: rule.weekday,
+            startTime: rule.startTime,
+            endTime: rule.endTime,
+            timezone: rule.timezone,
+            validFrom: rule.validFrom ?? null,
+            validTo: rule.validTo ?? null,
+          })),
+        });
+        if (id === latestSave.current) setSaveState("saved");
+      } catch (caught: unknown) {
+        if (isUnauthorized(caught)) void refresh();
+        if (id === latestSave.current) {
+          setError(getErrorMessage(caught));
+          setSaveState("error");
+        }
       }
+    });
+  }
 
-      setFormError(getErrorMessage(caught));
-    } finally {
-      setSaving(false);
+  function newRule(
+    weekday: Weekday,
+    startTime: string,
+    endTime: string,
+  ): DraftRule {
+    return {
+      key: crypto.randomUUID(),
+      weekday,
+      startTime,
+      endTime,
+      timezone,
+    };
+  }
+
+  function toggleDay(weekday: Weekday, on: boolean) {
+    if (!on) {
+      removed.current.set(
+        weekday,
+        rules.filter((rule) => rule.weekday === weekday),
+      );
+      save(
+        rules.filter((rule) => rule.weekday !== weekday),
+        dayLabel(weekday),
+      );
+      return;
     }
+
+    const previous = removed.current.get(weekday);
+    // Most people keep the same hours every day: start from those.
+    const added = previous
+      ? previous.map((rule) => ({ ...rule, timezone }))
+      : [
+          newRule(
+            weekday,
+            rules[0]?.startTime ?? "19:00",
+            rules[0]?.endTime ?? "21:00",
+          ),
+        ];
+    save([...rules, ...added], dayLabel(weekday));
+  }
+
+  function changeHours(
+    key: string,
+    patch: { startTime?: string; endTime?: string },
+  ) {
+    save(
+      rules.map((rule) => {
+        if (rule.key !== key) return rule;
+        const next = { ...rule, ...patch };
+        if (next.startTime < next.endTime) return next;
+        // Move the other end so the range is never backwards.
+        return patch.startTime
+          ? { ...next, endTime: shiftTime(next.startTime, 60) }
+          : { ...next, startTime: shiftTime(next.endTime, -60) };
+      }),
+      dayLabel(rules.find((rule) => rule.key === key)?.weekday),
+    );
   }
 
   return (
-    <div className="mx-auto w-full max-w-4xl px-5 py-10 sm:px-8">
-      <header className="max-w-2xl">
-        <p className="text-brand-700 text-xs font-semibold tracking-[0.18em] uppercase">
-          Mentora
-        </p>
-        <h1 className="text-ink mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">
-          Mi disponibilidad
-        </h1>
-        <p className="text-muted mt-3 text-sm leading-6">
-          Define tus franjas semanales. Los horarios se generan con tu zona
-          horaria y la duración de cada oferta.
-        </p>
-      </header>
+    <div className="mx-auto w-full max-w-3xl px-5 py-8 sm:px-8">
+      <h1 className="text-ink text-3xl font-semibold tracking-tight">
+        Mis horarios
+      </h1>
+      <ScheduleTabs current="hours" />
 
       {status === "loading" ? (
         <div className="text-muted mt-8 flex items-center gap-3 text-sm">
           <Spinner className="size-4" />
-          <span>Cargando disponibilidad…</span>
+          <span>Cargando tus horarios…</span>
         </div>
       ) : null}
 
       {status === "error" ? (
         <Alert tone="error" className="mt-8">
-          {error ?? "No pudimos cargar tu disponibilidad."}
+          {error ?? "No pudimos cargar tus horarios."}
         </Alert>
       ) : null}
 
-      {status === "ready" ? <MinNoticeCard /> : null}
-
       {status === "ready" ? (
-        <form onSubmit={handleSubmit} className="mt-8 space-y-5">
-          <div className="border-line rounded-3xl border bg-white p-6 shadow-sm">
-            {editingTimezone ? (
-              <div className="max-w-xs space-y-1.5">
-                <label
-                  htmlFor="availability-timezone"
-                  className="text-ink block text-sm font-medium"
-                >
-                  Zona horaria
-                </label>
-                <Input
-                  id="availability-timezone"
-                  required
-                  value={timezone}
-                  onChange={(event) => handleTimezoneChange(event.target.value)}
-                  placeholder="America/Lima"
-                />
-                <p className="text-muted text-xs">
-                  Por ejemplo America/Lima (hora de Perú).
-                </p>
-              </div>
-            ) : (
-              <div className="flex flex-wrap items-center gap-3">
-                <p className="text-ink text-sm">
-                  Tu zona horaria: <strong>{timezone}</strong>
-                </p>
-                <Button
-                  type="button"
-                  variant="secondary"
-                  size="sm"
-                  className="min-h-11"
-                  onClick={() => setEditingTimezone(true)}
-                >
-                  Cambiar
-                </Button>
-              </div>
-            )}
-          </div>
+        <>
+          <p className="text-muted mt-5 text-base leading-7">
+            Marca los días en que puedes conversar. Los cambios se guardan
+            solos.
+          </p>
 
-          <div className="space-y-3">
-            {rules.length === 0 ? (
-              <p className="border-line text-muted rounded-2xl border border-dashed px-5 py-8 text-sm">
-                No tienes franjas configuradas. Agrega la primera para que las
-                mentoradas puedan reservar.
-              </p>
-            ) : null}
-
-            {rules.length === 0 ? (
-              <Button
-                type="button"
-                variant="secondary"
-                className="min-h-11"
-                onClick={applySuggestedSchedule}
-              >
-                Usar horario sugerido (lun a vie, 18:00 a 21:00)
-              </Button>
-            ) : null}
-
-            {rules.map((rule, index) => (
-              <div
-                key={rule.key}
-                className="border-line grid gap-3 rounded-2xl border bg-white p-4 shadow-sm sm:grid-cols-[1.2fr_1fr_1fr_auto] sm:items-end"
-              >
-                <div className="space-y-1.5">
-                  <label
-                    htmlFor={`weekday-${rule.key}`}
-                    className="text-ink block text-xs font-medium"
-                  >
-                    Día
-                  </label>
-                  <select
-                    id={`weekday-${rule.key}`}
-                    value={rule.weekday}
-                    onChange={(event) =>
-                      updateRule(rule.key, {
-                        weekday: Number(event.target.value) as Weekday,
-                      })
-                    }
-                    className="border-line text-ink focus:border-brand-500 focus:ring-brand-500/10 w-full rounded-xl border bg-white px-3.5 py-2.5 text-sm shadow-sm transition outline-none focus:ring-4"
-                  >
-                    {WEEKDAYS.map((weekday) => (
-                      <option key={weekday.value} value={weekday.value}>
-                        {weekday.label}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div className="space-y-1.5">
-                  <label
-                    htmlFor={`start-${rule.key}`}
-                    className="text-ink block text-xs font-medium"
-                  >
-                    Desde
-                  </label>
-                  <Input
-                    id={`start-${rule.key}`}
-                    type="time"
-                    required
-                    value={rule.startTime}
-                    onChange={(event) =>
-                      updateRule(rule.key, { startTime: event.target.value })
-                    }
-                  />
-                </div>
-
-                <div className="space-y-1.5">
-                  <label
-                    htmlFor={`end-${rule.key}`}
-                    className="text-ink block text-xs font-medium"
-                  >
-                    Hasta
-                  </label>
-                  <Input
-                    id={`end-${rule.key}`}
-                    type="time"
-                    required
-                    value={rule.endTime}
-                    onChange={(event) =>
-                      updateRule(rule.key, { endTime: event.target.value })
-                    }
-                  />
-                </div>
-
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  className="min-h-11"
-                  aria-label={`Eliminar franja ${index + 1}`}
-                  onClick={() => removeRule(rule.key)}
-                >
-                  Eliminar
-                </Button>
-              </div>
-            ))}
-          </div>
-
-          <div className="flex flex-wrap gap-2">
-            <Button
-              type="button"
-              variant="secondary"
-              className="min-h-11"
-              onClick={addRule}
+          <div className="bg-canvas sticky top-16 z-10 py-2">
+            <p
+              role="status"
+              className="text-success-700 min-h-5 text-sm font-semibold"
             >
-              Agregar franja
-            </Button>
-            <Button type="submit" loading={saving}>
-              Guardar disponibilidad
-            </Button>
+              {saveState === "saving"
+                ? "Guardando…"
+                : saveState === "saved"
+                  ? rules.length > 0
+                    ? `✓ Guardado: ${savedWhat.toLowerCase()}. Ya se ve en tu perfil.`
+                    : "✓ Guardado. Sin días marcados, nadie puede pedirte una sesión."
+                  : ""}
+            </p>
+            {saveState === "error" ? (
+              <Alert tone="error">
+                No se guardó. {error}{" "}
+                <button
+                  type="button"
+                  onClick={() => save(rules, savedWhat)}
+                  className="min-h-11 font-semibold underline"
+                >
+                  Intentar otra vez
+                </button>
+              </Alert>
+            ) : null}
           </div>
 
-          {notice ? <Alert tone="success">{notice}</Alert> : null}
-          {formError ? <Alert tone="error">{formError}</Alert> : null}
-        </form>
+          <ul className="border-line divide-line divide-y rounded-2xl border bg-white">
+            {WEEKDAYS.map(({ value, label }) => {
+              const dayRules = rules
+                .filter((rule) => rule.weekday === value)
+                .sort((a, b) => a.startTime.localeCompare(b.startTime));
+              const lastEnd = dayRules.at(-1)?.endTime;
+
+              return (
+                <li key={value} className="px-4 py-2">
+                  <label className="flex min-h-12 cursor-pointer items-center gap-3">
+                    <input
+                      type="checkbox"
+                      checked={dayRules.length > 0}
+                      onChange={(event) =>
+                        toggleDay(value, event.target.checked)
+                      }
+                      className="accent-brand-600 size-6 shrink-0"
+                    />
+                    <span className="text-ink flex-1 text-base font-semibold">
+                      {label}
+                    </span>
+                    {dayRules.length === 0 ? (
+                      <span className="text-muted text-sm">No atiendo</span>
+                    ) : null}
+                  </label>
+
+                  {dayRules.map((rule, index) => (
+                    <div key={rule.key} className="pb-3 pl-9">
+                      <div className="grid grid-cols-2 gap-3">
+                        <HourSelect
+                          label="Desde"
+                          srPrefix={label}
+                          value={rule.startTime}
+                          onChange={(startTime) =>
+                            changeHours(rule.key, { startTime })
+                          }
+                        />
+                        <HourSelect
+                          label="Hasta"
+                          srPrefix={label}
+                          value={rule.endTime}
+                          onChange={(endTime) =>
+                            changeHours(rule.key, { endTime })
+                          }
+                        />
+                      </div>
+                      {index > 0 ? (
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          className="mt-1 min-h-11"
+                          onClick={() =>
+                            save(
+                              rules.filter(({ key }) => key !== rule.key),
+                              label,
+                            )
+                          }
+                        >
+                          Quitar esta hora
+                        </Button>
+                      ) : null}
+                    </div>
+                  ))}
+
+                  {lastEnd && lastEnd <= LAST_START ? (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        save(
+                          [
+                            ...rules,
+                            newRule(value, lastEnd, shiftTime(lastEnd, 60)),
+                          ],
+                          label,
+                        )
+                      }
+                      className="text-brand-700 focus-visible:ring-brand-500 ml-9 min-h-11 rounded-lg text-sm font-semibold focus-visible:ring-2 focus-visible:outline-none"
+                    >
+                      Agregar otra hora
+                      <span className="sr-only"> el {label.toLowerCase()}</span>
+                    </button>
+                  ) : null}
+                </li>
+              );
+            })}
+          </ul>
+
+          <TimezoneSelect
+            className="border-line mt-6 block rounded-2xl border bg-white p-4"
+            value={timezone}
+            onChange={(next) => {
+              setTimezone(next);
+              if (rules.length > 0) {
+                save(
+                  rules.map((rule) => ({ ...rule, timezone: next })),
+                  "País",
+                );
+              }
+            }}
+          />
+
+          <MinNoticeCard />
+        </>
       ) : null}
     </div>
   );

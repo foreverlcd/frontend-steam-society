@@ -27,15 +27,13 @@ function items(count: number) {
 }
 
 describe("RecommendationsSection", () => {
-  it.each([
-    [1, true],
-    [2, true],
-    [3, false],
-  ])("with %i mentors, invites to the catalog: %s", async (count, invites) => {
+  it.each([1, 3])("with %i mentors, links to all of them", async (count) => {
     mocks.getRecommendations.mockResolvedValue({ items: items(count) });
     render(<RecommendationsSection />);
 
     await screen.findByText("Mentora 0");
-    expect(screen.queryByText("Conoce a más mentoras") !== null).toBe(invites);
+    expect(
+      screen.getByRole("link", { name: "Ver todas las mentoras" }),
+    ).toHaveAttribute("href", "/mentors");
   });
 });

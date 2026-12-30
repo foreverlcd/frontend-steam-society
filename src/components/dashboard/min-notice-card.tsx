@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from "react";
 import { Alert } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
 import { getErrorMessage, isUnauthorized } from "@/lib/api/errors";
 import {
   getProfile,
@@ -56,30 +55,33 @@ export function MinNoticeCard() {
           return;
         }
 
-        setError(getErrorMessage(caught, "No pudimos cargar tu anticipación."));
+        setError(getErrorMessage(caught, "No pudimos cargar este dato."));
       });
 
-    return () => controller.abort();
+    return () => {
+      controller.abort();
+      setSaved(false);
+    };
   }, [refresh]);
 
-  async function handleSave() {
-    if (hours === null) {
-      return;
-    }
-
+  async function handleChange(next: number) {
+    const previous = hours;
+    setHours(next);
     setSaving(true);
     setSaved(false);
     setError(null);
 
     try {
-      await updateProfile({ minNoticeHours: hours });
+      await updateProfile({ minNoticeHours: next });
       setSaved(true);
     } catch (caught: unknown) {
       if (isUnauthorized(caught)) {
         void refresh();
       }
 
-      setError(getErrorMessage(caught));
+      // Show what is really saved.
+      setHours(previous);
+      setError(`No se guardó. ${getErrorMessage(caught)}`);
     } finally {
       setSaving(false);
     }
@@ -104,20 +106,18 @@ export function MinNoticeCard() {
         htmlFor="min-notice"
         className="text-ink block text-sm font-semibold"
       >
-        Anticipación mínima para reservar
+        ¿Con cuánto tiempo deben avisarte?
       </label>
       <p id="min-notice-help" className="text-muted mt-1 text-sm leading-6">
-        Las mentoradas solo verán horarios que empiecen después de este plazo.
+        Por ejemplo, con 24 horas nadie podrá pedirte una sesión para hoy mismo.
       </p>
       <div className="mt-3 flex flex-wrap items-center gap-2">
         <select
           id="min-notice"
           aria-describedby="min-notice-help"
           value={hours}
-          onChange={(event) => {
-            setHours(Number(event.target.value));
-            setSaved(false);
-          }}
+          disabled={saving}
+          onChange={(event) => void handleChange(Number(event.target.value))}
           className="border-line text-ink focus:border-brand-500 focus:ring-brand-500/10 min-h-11 w-full max-w-xs rounded-xl border bg-white px-3.5 py-2.5 text-sm shadow-sm transition outline-none focus:ring-4"
         >
           {options.map((option) => (
@@ -126,18 +126,9 @@ export function MinNoticeCard() {
             </option>
           ))}
         </select>
-        <Button
-          type="button"
-          variant="secondary"
-          className="min-h-11"
-          loading={saving}
-          onClick={() => void handleSave()}
-        >
-          Guardar anticipación
-        </Button>
       </div>
       <p role="status" className="text-success-700 mt-2 text-sm">
-        {saved ? "Anticipación guardada." : ""}
+        {saving ? "Guardando…" : saved ? "✓ Guardado." : ""}
       </p>
       {error ? (
         <Alert tone="error" className="mt-2">

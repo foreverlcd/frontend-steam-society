@@ -1,6 +1,8 @@
 "use client";
 
+import { ArrowLeft, ChevronRight } from "lucide-react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import {
   useEffect,
   useRef,
@@ -9,14 +11,15 @@ import {
   type ReactNode,
 } from "react";
 import { Alert } from "@/components/ui/alert";
+import { BirthDateField } from "@/components/auth/birth-date-field";
 import { Button } from "@/components/ui/button";
 import { PasswordField } from "@/components/ui/password-field";
+import { Progress } from "@/components/ui/progress";
 import { TextField } from "@/components/ui/text-field";
 import { getErrorMessage } from "@/lib/api/errors";
 import type { PublicRole } from "@/lib/api/types";
 import { needsGuardianConsent } from "@/lib/auth/age";
 import { useAuth } from "@/lib/auth/auth-context";
-import { cn } from "@/lib/cn";
 
 const ROLE_OPTIONS: Array<{
   value: PublicRole;
@@ -25,13 +28,13 @@ const ROLE_OPTIONS: Array<{
 }> = [
   {
     value: "mentee",
-    label: "Busco mentoría",
-    description: "Quiero aprender y avanzar en mi camino STEAM.",
+    label: "Busco una mentora",
+    description: "Quiero conversar con alguien que me oriente.",
   },
   {
     value: "mentor",
     label: "Quiero ser mentora",
-    description: "Quiero compartir mi experiencia con otras mujeres.",
+    description: "Quiero orientar a otras con mi experiencia.",
   },
 ];
 
@@ -43,9 +46,27 @@ function todayIsoDate(): string {
   return `${today.getFullYear()}-${month}-${day}`;
 }
 
+type Step = 1 | 2 | 3;
+
+const STEP_TITLES: Record<Step, string> = {
+  1: "¿Qué quieres hacer?",
+  2: "¿Cuándo naciste?",
+  3: "Crea tu cuenta",
+};
+
 export function RegisterForm() {
+  // `/register?role=mentor` already answers the first question.
+  const askedRole = useSearchParams().get("role");
+  const knownRole: PublicRole | null =
+    askedRole === "mentor" || askedRole === "mentee" ? askedRole : null;
+
+  // Next may keep this page alive: another link must start the form again.
+  return <RegisterSteps key={knownRole ?? "ask"} knownRole={knownRole} />;
+}
+
+function RegisterSteps({ knownRole }: { knownRole: PublicRole | null }) {
   const { register } = useAuth();
-  const [role, setRole] = useState<PublicRole>("mentee");
+  const [role, setRole] = useState<PublicRole>(knownRole ?? "mentee");
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
   const [email, setEmail] = useState("");
@@ -54,12 +75,16 @@ export function RegisterForm() {
   const [acceptTerms, setAcceptTerms] = useState(false);
   const [guardianConsent, setGuardianConsent] = useState(false);
   const [guardianEmail, setGuardianEmail] = useState("");
-  const [step, setStep] = useState<1 | 2>(1);
+  const [step, setStep] = useState<Step>(knownRole ? 2 : 1);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const movedStep = useRef(false);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
+  // Whoever arrives with a role chosen never sees the first screen.
+  const firstStep = knownRole ? 2 : 1;
+  const totalSteps = 4 - firstStep;
+  const shownStep = step - firstStep + 1;
   const maxBirthDate = todayIsoDate();
   const askGuardian = needsGuardianConsent(birthDate, maxBirthDate);
 
@@ -67,7 +92,7 @@ export function RegisterForm() {
     if (movedStep.current) headingRef.current?.focus();
   }, [step]);
 
-  function goToStep(next: 1 | 2) {
+  function goToStep(next: Step) {
     movedStep.current = true;
     setError(null);
     setStep(next);
@@ -78,7 +103,7 @@ export function RegisterForm() {
     setError(null);
 
     if (!birthDate) {
-      setError("Ingresa tu fecha de nacimiento.");
+      setError("Escribe tu fecha de nacimiento completa.");
       return;
     }
 
@@ -87,7 +112,7 @@ export function RegisterForm() {
       return;
     }
 
-    goToStep(2);
+    goToStep(3);
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -95,6 +120,11 @@ export function RegisterForm() {
     setError(null);
 
     const trimmedEmail = email.trim();
+
+    if (!firstName.trim()) {
+      setError("Escribe tu nombre: así sabrán con quién conversan.");
+      return;
+    }
 
     if (!trimmedEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
       setError("Ingresa un correo electrónico válido.");
@@ -158,70 +188,93 @@ export function RegisterForm() {
     }
   }
 
-  const stepTitle = step === 1 ? "Cuéntanos quién eres" : "Crea tu cuenta";
-
   const header = (
-    <div className="space-y-1">
-      <p className="text-muted text-xs font-medium" aria-live="polite">
-        Paso {step} de 2
-      </p>
-      <h2
+    <div className="space-y-4">
+      <div className="flex items-center gap-3">
+        <Progress
+          value={shownStep}
+          max={totalSteps}
+          label="Avance del registro"
+          className="flex-1"
+        />
+        <p className="text-muted text-sm" aria-live="polite">
+          Paso {shownStep} de {totalSteps}
+        </p>
+      </div>
+      {step > firstStep ? (
+        <button
+          type="button"
+          onClick={() => goToStep(step === 3 ? 2 : 1)}
+          disabled={submitting}
+          className="text-brand-700 hover:bg-brand-50 focus-visible:ring-brand-500 -ml-2 inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2 text-sm font-semibold focus-visible:ring-2 focus-visible:outline-none"
+        >
+          <ArrowLeft aria-hidden="true" className="size-4" /> Atrás
+        </button>
+      ) : null}
+      <h1
         ref={headingRef}
         tabIndex={-1}
-        className="text-ink text-lg font-semibold outline-none"
+        className="text-ink text-2xl font-semibold tracking-tight outline-none sm:text-3xl"
       >
-        {stepTitle}
-      </h2>
+        {STEP_TITLES[step]}
+      </h1>
+      {step === 2 ? (
+        <p className="text-muted text-base">
+          Vamos a crear tu cuenta gratis. Son dos pasos cortos.
+        </p>
+      ) : null}
     </div>
   );
 
   if (step === 1) {
     return (
-      <form onSubmit={handleContinue} className="space-y-5" noValidate>
+      <div className="space-y-6">
         {header}
-        <fieldset className="space-y-2">
-          <legend className="text-ink text-sm font-medium">Quiero...</legend>
-          <div className="grid gap-2 sm:grid-cols-2">
-            {ROLE_OPTIONS.map((option) => (
-              <label
-                key={option.value}
-                className={cn(
-                  "focus-within:ring-brand-500/30 cursor-pointer rounded-xl border p-3 transition focus-within:ring-2",
-                  role === option.value
-                    ? "border-brand-500 bg-brand-50 ring-brand-500/20 ring-2"
-                    : "border-line hover:border-brand-300 bg-white",
-                )}
-              >
-                <input
-                  type="radio"
-                  name="role"
-                  value={option.value}
-                  checked={role === option.value}
-                  onChange={() => setRole(option.value)}
-                  className="sr-only"
-                />
-                <span className="text-ink block text-sm font-semibold">
+        <div className="grid gap-3">
+          {ROLE_OPTIONS.map((option) => (
+            <button
+              key={option.value}
+              type="button"
+              onClick={() => {
+                setRole(option.value);
+                goToStep(2);
+              }}
+              className="border-line hover:border-brand-500 hover:bg-brand-50 focus-visible:ring-brand-500 flex items-center gap-3 rounded-2xl border bg-white p-5 text-left shadow-sm transition focus-visible:ring-2 focus-visible:outline-none"
+            >
+              <span className="flex-1">
+                <span className="text-ink block text-lg font-semibold">
                   {option.label}
                 </span>
-                <span className="text-muted mt-0.5 block text-xs">
+                <span className="text-muted mt-1 block text-sm">
                   {option.description}
                 </span>
-              </label>
-            ))}
-          </div>
-        </fieldset>
+              </span>
+              <ChevronRight
+                aria-hidden="true"
+                className="text-brand-600 size-6 shrink-0"
+              />
+            </button>
+          ))}
+        </div>
+      </div>
+    );
+  }
 
-        <TextField
-          id="birthDate"
-          label="Fecha de nacimiento"
-          type="date"
-          autoComplete="bday"
-          max={maxBirthDate}
-          hint="La usamos para saber si necesitamos la autorización de un adulto."
+  if (step === 2) {
+    return (
+      <form onSubmit={handleContinue} className="space-y-6" noValidate>
+        {header}
+        <BirthDateField
           value={birthDate}
-          onChange={(event) => setBirthDate(event.target.value)}
-          required
+          onChange={setBirthDate}
+          yearExample={role === "mentor" ? "1985" : "2008"}
         />
+        {role === "mentee" || askGuardian ? (
+          <p className="text-muted text-sm">
+            Si tienes menos de 14 años, le pediremos permiso a tu mamá, papá o
+            tutor. Si tienes 14 o más, puedes seguir por tu cuenta.
+          </p>
+        ) : null}
 
         {error ? <Alert tone="error">{error}</Alert> : null}
 
@@ -238,14 +291,14 @@ export function RegisterForm() {
       <div className="grid gap-4 sm:grid-cols-2">
         <TextField
           id="firstName"
-          label="Nombre (opcional)"
+          label="Nombre"
           autoComplete="given-name"
           value={firstName}
           onChange={(event) => setFirstName(event.target.value)}
         />
         <TextField
           id="lastName"
-          label="Apellido (opcional)"
+          label="Apellido"
           autoComplete="family-name"
           value={lastName}
           onChange={(event) => setLastName(event.target.value)}
@@ -268,7 +321,7 @@ export function RegisterForm() {
         id="password"
         label="Contraseña"
         autoComplete="new-password"
-        hint="Mínimo 12 caracteres. Puedes pegarla desde tu gestor de contraseñas."
+        hint="Usa 12 letras o más. Una frase corta que recuerdes funciona bien."
         value={password}
         onChange={(event) => setPassword(event.target.value)}
         required
@@ -312,21 +365,14 @@ export function RegisterForm() {
 
       {error ? <Alert tone="error">{error}</Alert> : null}
 
-      <div className="flex flex-col-reverse gap-3 sm:flex-row">
-        <Button
-          type="button"
-          variant="secondary"
-          size="lg"
-          className="sm:w-auto"
-          onClick={() => goToStep(1)}
-          disabled={submitting}
-        >
-          Volver
-        </Button>
-        <Button type="submit" size="lg" className="flex-1" loading={submitting}>
-          Crear cuenta
-        </Button>
-      </div>
+      <Button type="submit" size="lg" className="w-full" loading={submitting}>
+        Crear cuenta
+      </Button>
+      <p className="text-muted text-center text-sm">
+        {role === "mentee"
+          ? "Después te haremos unas 8 preguntas cortas para encontrar a tu mentora."
+          : "Después te haremos unas 10 preguntas cortas para armar tu perfil."}
+      </p>
     </form>
   );
 }
@@ -349,7 +395,7 @@ function ConsentCheckbox({
         type="checkbox"
         checked={checked}
         onChange={(event) => onChange(event.target.checked)}
-        className="accent-brand-600 mt-0.5 size-4 shrink-0"
+        className="accent-brand-600 mt-0.5 size-5 shrink-0"
       />
       <label htmlFor={id} className="text-muted text-sm leading-6">
         {children}

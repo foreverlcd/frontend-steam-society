@@ -1,19 +1,27 @@
 "use client";
 
+import { createContext, useContext } from "react";
 import type {
   OnboardingOptions,
   OnboardingQuestion,
 } from "@/lib/api/onboarding";
 import { Alert } from "@/components/ui/alert";
-import { Badge } from "@/components/ui/badge";
 import { ChoiceCard } from "@/components/ui/choice-card";
 import { TextField } from "@/components/ui/text-field";
+import { cn } from "@/lib/cn";
 import {
   getAreaChildren,
   getAreaRoots,
   getStringAnswer,
   getStringArrayAnswer,
 } from "@/lib/onboarding/answers";
+
+/** When true the question is the only thing on screen, so it is its title. */
+const LargeQuestionContext = createContext(false);
+export const LargeQuestion = LargeQuestionContext.Provider;
+
+const TITLE_CLASS =
+  "text-ink text-2xl leading-tight font-semibold tracking-tight text-balance outline-none sm:text-3xl";
 
 function getDescribedBy(
   question: OnboardingQuestion,
@@ -34,16 +42,34 @@ function GroupHeader({
   question: OnboardingQuestion;
   error?: string;
 }) {
+  const large = useContext(LargeQuestionContext);
+
   return (
     <>
       <legend className="text-ink text-sm font-medium">
-        {question.label}{" "}
-        <Badge tone={question.required ? "brand" : "neutral"}>
-          {question.required ? "Obligatorio" : "Opcional"}
-        </Badge>
+        {large ? (
+          <h1
+            tabIndex={-1}
+            className={cn(TITLE_CLASS, question.help ? "mb-2" : "mb-5")}
+          >
+            {question.label}
+          </h1>
+        ) : (
+          <>
+            {question.label}
+            {question.required ? null : (
+              <span className="text-muted font-normal"> (opcional)</span>
+            )}
+          </>
+        )}
       </legend>
       {question.help ? (
-        <p id={`${question.code}-help`} className="text-muted mt-1 text-xs">
+        <p
+          id={`${question.code}-help`}
+          className={
+            large ? "text-muted mb-3 text-base" : "text-muted mt-1 text-xs"
+          }
+        >
           {question.help}
         </p>
       ) : null}
@@ -51,7 +77,11 @@ function GroupHeader({
         <p
           id={`${question.code}-error`}
           role="alert"
-          className="text-danger-700 mt-1 text-xs font-medium"
+          className={
+            large
+              ? "text-danger-700 mb-1 text-sm font-medium"
+              : "text-danger-700 mt-1 text-xs font-medium"
+          }
         >
           {error}
         </p>
@@ -356,7 +386,6 @@ function LanguageSingleField({
               describedBy={describedBy}
               onChange={() => onChange(question.code, [language.code])}
               title={language.name}
-              description={language.code.toUpperCase()}
             />
           ))}
         </div>
@@ -378,6 +407,8 @@ export function QuestionField({
   error?: string;
   onChange: (code: string, value: unknown) => void;
 }) {
+  const large = useContext(LargeQuestionContext);
+
   switch (question.type) {
     case "text":
     case "url":
@@ -395,7 +426,15 @@ export function QuestionField({
       return (
         <TextField
           id={question.code}
-          label={question.label}
+          label={
+            large ? (
+              <h1 tabIndex={-1} className={cn(TITLE_CLASS, "mb-4")}>
+                {question.label}
+              </h1>
+            ) : (
+              question.label
+            )
+          }
           type={inputType}
           required={question.required}
           hint={question.help}

@@ -15,15 +15,15 @@ describe("BookingTimeline", () => {
     expect(list.tagName).toBe("OL");
     expect(screen.getAllByRole("listitem")).toHaveLength(4);
     const current = screen.getByRole("listitem", { current: "step" });
-    expect(current).toHaveTextContent("La mentora responde (hasta 48 h)");
-    expect(current).toHaveTextContent(/Tiene hasta el .* para responder/);
+    expect(current).toHaveTextContent("La mentora responde");
+    expect(current).toHaveTextContent(/Tiene hasta el .* para\s+responder/);
   });
 
   it("marks the session as current once confirmed", () => {
     render(<BookingTimeline status="confirmed" />);
 
     expect(screen.getByRole("listitem", { current: "step" })).toHaveTextContent(
-      "Sesión",
+      "Conversan por videollamada",
     );
   });
 
