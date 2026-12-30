@@ -9,14 +9,16 @@ import {
   type ReactNode,
 } from "react";
 import { CallChat } from "@/components/call/call-chat";
+import { CallFinished, type Finish } from "@/components/call/call-finished";
+import { CallRules, PreCallCheck } from "@/components/call/pre-call-check";
 import { ReportDialog } from "@/components/safety/report-dialog";
 import { Alert } from "@/components/ui/alert";
 import { Button, buttonClassName } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
-import { getBooking } from "@/lib/api/bookings";
 import { getCall, type CallInfo } from "@/lib/api/calls";
 import { isApiError } from "@/lib/api/client";
 import { useCall, type CallPhase } from "@/lib/call/use-call";
+import { usePeerReport } from "@/lib/call/use-peer-report";
 import { cn } from "@/lib/cn";
 
 /** After this long without connecting, suggest another network. */
@@ -104,8 +106,6 @@ export function CallView({ bookingId }: { bookingId: string }) {
   return <CallSession info={call} onRetry={reload} />;
 }
 
-type Finish = "ended" | "replaced" | "closed";
-
 /**
  * Leaving unmounts the call, which turns the camera and microphone off;
  * entering again starts from the lobby with fresh devices.
@@ -124,33 +124,21 @@ function CallSession({
     return <OpenCall key={round} info={info} onFinished={setFinished} />;
   }
 
-  const message =
-    finished === "ended"
-      ? "Saliste de la llamada."
-      : finished === "replaced"
-        ? "Abriste esta llamada en otra pestaña o dispositivo."
-        : "La llamada se cerró: terminó el horario o la reserva cambió.";
   return (
     <Shell title={info.offeringTitle} subtitle={`Con ${info.peerName}`}>
-      <Alert tone="info">{message}</Alert>
-      <div className="flex flex-wrap gap-2">
-        {finished === "closed" ? (
-          <Button type="button" onClick={onRetry}>
-            Volver a comprobar
-          </Button>
-        ) : (
-          <Button
-            type="button"
-            onClick={() => {
-              setRound((n) => n + 1);
-              setFinished(null);
-            }}
-          >
-            Volver a entrar
-          </Button>
-        )}
-        <BackLink inline />
-      </div>
+      <CallFinished
+        info={info}
+        reason={finished}
+        onRetry={() => {
+          setRound((n) => n + 1);
+          setFinished(null);
+          onRetry();
+        }}
+        onRejoin={() => {
+          setRound((n) => n + 1);
+          setFinished(null);
+        }}
+      />
     </Shell>
   );
 }
@@ -170,27 +158,8 @@ function OpenCall({
   const [seenCount, setSeenCount] = useState(0);
   const peerCount = call.messages.filter((m) => m.from === "peer").length;
   const unread = chatOpen ? 0 : peerCount - seenCount;
-  const [peer, setPeer] = useState<{ id: string; name: string } | null>(null);
-  const [reportError, setReportError] = useState<string | null>(null);
-  const [reportLoading, setReportLoading] = useState(false);
-
-  // The call payload has no peer id; the booking does. The call keeps
-  // running underneath the dialog.
-  async function openReport() {
-    setReportLoading(true);
-    setReportError(null);
-    try {
-      const booking = await getBooking(info.bookingId);
-      const other = info.role === "mentee" ? booking.mentor : booking.mentee;
-      setPeer({ id: other.id, name: info.peerName });
-    } catch {
-      setReportError(
-        "No pudimos abrir el reporte. Inténtalo de nuevo o escríbenos desde Ayuda.",
-      );
-    } finally {
-      setReportLoading(false);
-    }
-  }
+  // The call keeps running underneath the dialog.
+  const report = usePeerReport(info);
   const toggleChat = () => {
     setSeenCount(peerCount);
     setChatOpen((open) => !open);
@@ -209,7 +178,7 @@ function OpenCall({
   if (call.phase === "idle") {
     return (
       <Shell title={info.offeringTitle} subtitle={`Con ${info.peerName}`}>
-        <div className="grid gap-5 md:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] md:items-center">
+        <div className="grid gap-5 md:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] md:items-start">
           <div className="bg-ink relative aspect-video overflow-hidden rounded-2xl">
             <VideoTile
               stream={media.stream}
@@ -245,6 +214,26 @@ function OpenCall({
             >
               Unirme a la llamada
             </Button>
+            {media.hasMic && media.cameraOn ? (
+              <Button
+                type="button"
+                variant="secondary"
+                size="lg"
+                className="w-full"
+                onClick={() => {
+                  media.toggleCamera();
+                  call.join();
+                }}
+              >
+                Entrar solo con audio
+              </Button>
+            ) : null}
+            <PreCallCheck
+              stream={media.stream}
+              micOn={media.micOn}
+              iceServers={info.iceServers}
+            />
+            <CallRules />
             {info.meetingUrl ? <Fallback url={info.meetingUrl} /> : null}
           </div>
         </div>
@@ -334,9 +323,9 @@ function OpenCall({
       <p className="px-4 text-center text-xs text-white/80" role="note">
         Si algo te incomoda, puedes salir de la llamada y avisarnos.
       </p>
-      {reportError ? (
+      {report.error ? (
         <p role="alert" className="px-4 pt-1 text-center text-xs text-white">
-          {reportError}
+          {report.error}
         </p>
       ) : null}
       <div className="flex flex-wrap items-center justify-center gap-2 px-4 py-3">
@@ -378,8 +367,8 @@ function OpenCall({
         </button>
         <button
           type="button"
-          onClick={() => void openReport()}
-          disabled={reportLoading}
+          onClick={() => void report.open()}
+          disabled={report.loading}
           className="min-h-11 rounded-full bg-white/15 px-5 py-3 text-sm font-semibold transition hover:bg-white/25 focus-visible:ring-2 focus-visible:ring-white focus-visible:outline-none disabled:opacity-60"
         >
           Reportar
@@ -389,14 +378,14 @@ function OpenCall({
           onClick={call.leave}
           className="bg-danger-600 hover:bg-danger-700 min-h-11 rounded-full px-5 py-3 text-sm font-semibold transition focus-visible:ring-2 focus-visible:ring-white focus-visible:outline-none"
         >
-          Salir
+          Colgar
         </button>
       </div>
-      {peer ? (
+      {report.peer ? (
         <ReportDialog
-          person={peer}
+          person={report.peer}
           bookingId={info.bookingId}
-          onClose={() => setPeer(null)}
+          onClose={report.close}
         />
       ) : null}
     </div>
@@ -635,13 +624,13 @@ function Shell({
   );
 }
 
-function BackLink({ inline = false }: { inline?: boolean }) {
+function BackLink() {
   return (
     <Link
       href="/dashboard/bookings"
       className={buttonClassName({
         variant: "secondary",
-        className: inline ? undefined : "w-fit",
+        className: "w-fit",
       })}
     >
       Ir a mis reservas
