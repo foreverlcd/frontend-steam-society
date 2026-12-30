@@ -9,6 +9,7 @@ import type {
 } from "livekit-client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { CallInfo } from "@/lib/api/calls";
+import { callErrorMessage } from "@/lib/call/call-error";
 import type { LocalMedia } from "@/lib/call/use-local-media";
 import {
   appendChat,
@@ -35,7 +36,7 @@ export type RoomPhase =
   | "lost";
 
 export interface RoomPerson {
-  /** User id: the API signs it, nobody can pick another one. */
+  /** Signed by the API: the mentor's user id or, in a group, the seat. */
   id: string;
   name: string;
   host: boolean;
@@ -54,6 +55,7 @@ export function useRoom(loadInfo: () => Promise<CallInfo>, media: LocalMedia) {
   const [error, setError] = useState<string | null>(null);
   const [people, setPeople] = useState<RoomPerson[]>([]);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [canPlay, setCanPlay] = useState(true);
   const [mutedByHost, setMutedByHost] = useState(false);
   const roomRef = useRef<Room | null>(null);
   const micRef = useRef<LocalAudioTrack | null>(null);
@@ -74,7 +76,8 @@ export function useRoom(loadInfo: () => Promise<CallInfo>, media: LocalMedia) {
     roomRef.current = null;
     micRef.current = null;
     cameraRef.current = null;
-    void room?.disconnect().catch(() => undefined);
+    // The page owns the camera and microphone: trying again needs them alive.
+    void room?.disconnect(false).catch(() => undefined);
   }, []);
 
   const join = useCallback(async () => {
@@ -85,11 +88,21 @@ export function useRoom(loadInfo: () => Promise<CallInfo>, media: LocalMedia) {
 
     try {
       // A new pass each time: they are short lived.
-      const [sdk, info] = await Promise.all([
+      const [sdk, loaded] = await Promise.all([
         import("livekit-client"),
-        loadInfo(),
+        loadInfo().then(
+          (info) => ({ info }),
+          (failure: unknown) => ({ failure }),
+        ),
       ]);
       if (!current()) return;
+      if ("failure" in loaded) {
+        // Removed, cancelled, signed out...: not a connection problem.
+        setPhase("idle");
+        setError(callErrorMessage(loaded.failure));
+        return;
+      }
+      const { info } = loaded;
       if (!info.room) {
         setPhase("closed");
         return;
@@ -108,13 +121,26 @@ export function useRoom(loadInfo: () => Promise<CallInfo>, media: LocalMedia) {
         RoomEvent.ParticipantDisconnected,
         RoomEvent.TrackSubscribed,
         RoomEvent.TrackUnsubscribed,
-        RoomEvent.TrackUnmuted,
         RoomEvent.LocalTrackPublished,
         RoomEvent.LocalTrackUnpublished,
         RoomEvent.ActiveSpeakersChanged,
       ] as const) {
         room.on(event, refresh);
       }
+      room.on(RoomEvent.TrackUnmuted, (publication, participant) => {
+        if (
+          current() &&
+          participant.isLocal &&
+          publication.source === Track.Source.Microphone
+        ) {
+          setMutedByHost(false);
+        }
+        refresh();
+      });
+      // Some phones play nothing until the person touches the page again.
+      room.on(RoomEvent.AudioPlaybackStatusChanged, () => {
+        if (current()) setCanPlay(room.canPlaybackAudio);
+      });
       room.on(RoomEvent.TrackMuted, (publication, participant) => {
         if (
           current() &&
@@ -162,7 +188,7 @@ export function useRoom(loadInfo: () => Promise<CallInfo>, media: LocalMedia) {
       let entered = false;
       await room.connect(info.room.url, info.room.token);
       if (!current()) {
-        void room.disconnect();
+        void room.disconnect(false);
         return;
       }
       entered = true;
@@ -236,6 +262,10 @@ export function useRoom(loadInfo: () => Promise<CallInfo>, media: LocalMedia) {
       .catch(() => undefined);
   }, []);
 
+  const startAudio = useCallback(() => {
+    void roomRef.current?.startAudio().catch(() => undefined);
+  }, []);
+
   // Leaving the page leaves the call.
   useEffect(() => disconnect, [disconnect]);
 
@@ -245,6 +275,8 @@ export function useRoom(loadInfo: () => Promise<CallInfo>, media: LocalMedia) {
     people,
     messages,
     mutedByHost: mutedByHost && !micOn,
+    canPlay,
+    startAudio,
     join,
     leave,
     sendChat,

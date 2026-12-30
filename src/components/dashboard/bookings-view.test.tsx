@@ -9,6 +9,7 @@ const mocks = vi.hoisted(() => ({
   getPaymentsConfig: vi.fn(),
   startCheckout: vi.fn(),
   declineBooking: vi.fn(),
+  cancelBooking: vi.fn(),
 }));
 
 vi.mock("@/lib/auth/auth-context", () => ({
@@ -20,7 +21,7 @@ vi.mock("@/lib/auth/auth-context", () => ({
 
 vi.mock("@/lib/api/bookings", () => ({
   acceptBooking: vi.fn(),
-  cancelBooking: vi.fn(),
+  cancelBooking: mocks.cancelBooking,
   completeBooking: vi.fn(),
   declineBooking: mocks.declineBooking,
   noShowBooking: vi.fn(),
@@ -117,6 +118,26 @@ describe("BookingsView", () => {
       await screen.findByText(/Le avisamos por correo a .* con tu explicación/),
     ).toBeInTheDocument();
     expect(mocks.declineBooking).toHaveBeenCalledWith("b1", "Estaré de viaje");
+  });
+
+  it("leaving a group promises no e-mail to the mentor", async () => {
+    const seat = {
+      ...request,
+      status: "confirmed",
+      offering: { ...request.offering, type: "group" },
+    };
+    mocks.listBookings.mockResolvedValue({ items: [seat], nextCursor: null });
+    mocks.cancelBooking.mockResolvedValue({ ...seat, status: "cancelled" });
+    render(<BookingsView />);
+
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Dejar mi lugar" }),
+    );
+    expect(screen.queryByText(/avisaremos/)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Sí, dejar mi lugar" }));
+    expect(
+      await screen.findByText("Listo, dejaste tu lugar."),
+    ).toBeInTheDocument();
   });
 
   it("only offers what fits the moment of the session", async () => {

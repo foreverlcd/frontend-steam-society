@@ -66,6 +66,8 @@ const CODE_MESSAGES: Record<string, string> = {
   GROUP_SESSION_CLOSED: "Esta reunión ya no recibe inscripciones.",
   GROUP_SESSION_INVALID_START:
     "Elige una fecha y hora que aún no pasen, dentro de los próximos 90 días.",
+  VIDEO_ROOM_UNREACHABLE:
+    "Perdió su lugar, pero no pudimos sacarla de la sala. Inténtalo de nuevo.",
   GROUP_SESSIONS_DISABLED:
     "Las reuniones en grupo no están disponibles por ahora.",
   BOOKING_EXPIRED: "La solicitud de reserva venció.",

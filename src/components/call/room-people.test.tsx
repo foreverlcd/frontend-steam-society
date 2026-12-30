@@ -16,8 +16,14 @@ vi.mock("@/lib/api/group-sessions", () => ({
   muteEveryone: mocks.mute,
 }));
 vi.mock("@/components/safety/report-dialog", () => ({
-  ReportDialog: (props: { person: { id: string }; bookingId?: string }) => (
-    <div data-testid="report">{`${props.person.id}|${props.bookingId}`}</div>
+  ReportDialog: (props: {
+    person: { id?: string };
+    bookingId?: string;
+    groupSeatId?: string;
+  }) => (
+    <div data-testid="report">
+      {`${props.person.id}|${props.bookingId}|${props.groupSeatId}`}
+    </div>
   ),
 }));
 
@@ -59,10 +65,7 @@ describe("RoomPeople", () => {
 
   it("lets the mentor mute everybody and remove one person", async () => {
     mocks.attendees.mockResolvedValue({
-      items: [
-        { bookingId: "b-camila", userId: "camila" },
-        { bookingId: "b-andrea", userId: "andrea" },
-      ],
+      items: [{ bookingId: "camila", userId: "u-camila" }],
     });
     show("mentor");
     fireEvent.click(screen.getByRole("button", { name: "Silenciar a todas" }));
@@ -72,17 +75,26 @@ describe("RoomPeople", () => {
     fireEvent.click(screen.getByRole("button", { name: "Sacar a andrea" }));
     expect(mocks.remove).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Sacar" }));
-    await waitFor(() => expect(mocks.remove).toHaveBeenCalledWith("b-andrea"));
+    await waitFor(() => expect(mocks.remove).toHaveBeenCalledWith("andrea"));
+
+    fireEvent.click(screen.getByRole("button", { name: "Reportar a camila" }));
+    expect(await screen.findByTestId("report")).toHaveTextContent(
+      "u-camila|camila|undefined",
+    );
   });
 
-  it("only lets a mentee report, with her booking just for the mentor", () => {
+  it("only lets a mentee report: the mentor by id, others by seat", () => {
     show("mentee");
     expect(screen.queryByRole("button", { name: /^Sacar/ })).toBeNull();
     expect(screen.queryByRole("button", { name: /^Silenciar/ })).toBeNull();
 
     fireEvent.click(screen.getByRole("button", { name: "Reportar a ana" }));
-    expect(screen.getByTestId("report")).toHaveTextContent("ana|b-me");
+    expect(screen.getByTestId("report")).toHaveTextContent(
+      "ana|b-me|undefined",
+    );
     fireEvent.click(screen.getByRole("button", { name: "Reportar a andrea" }));
-    expect(screen.getByTestId("report")).toHaveTextContent("andrea|undefined");
+    expect(screen.getByTestId("report")).toHaveTextContent(
+      "undefined|undefined|andrea",
+    );
   });
 });

@@ -2,7 +2,10 @@
 
 import { MicOff, X } from "lucide-react";
 import { useId, useState } from "react";
-import { ReportDialog } from "@/components/safety/report-dialog";
+import {
+  ReportDialog,
+  type ReportTarget,
+} from "@/components/safety/report-dialog";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import type { CallInfo } from "@/lib/api/calls";
@@ -32,7 +35,7 @@ export function RoomPeople({
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [removing, setRemoving] = useState<RoomPerson | null>(null);
-  const [reporting, setReporting] = useState<RoomPerson | null>(null);
+  const [reporting, setReporting] = useState<ReportTarget | null>(null);
 
   async function run(action: () => Promise<void>, done: string) {
     setBusy(true);
@@ -48,10 +51,34 @@ export function RoomPeople({
     }
   }
 
-  async function remove(person: RoomPerson) {
-    const { items } = await listAttendees(info.sessionId);
-    const seat = items.find(({ userId }) => userId === person.id);
-    if (seat) await removeAttendee(seat.bookingId);
+  /** The mentor may also block: only she can look up who is behind a seat. */
+  async function report(person: RoomPerson) {
+    if (!mentor) {
+      setReporting(
+        person.host
+          ? {
+              person: { id: person.id, name: person.name },
+              bookingId: info.bookingId ?? undefined,
+            }
+          : { person: { name: person.name }, groupSeatId: person.id },
+      );
+      return;
+    }
+    setMessage(null);
+    try {
+      const { items } = await listAttendees(info.sessionId);
+      const seat = items.find(({ bookingId }) => bookingId === person.id);
+      setReporting(
+        seat
+          ? {
+              person: { id: seat.userId, name: person.name },
+              bookingId: seat.bookingId,
+            }
+          : { person: { name: person.name }, groupSeatId: person.id },
+      );
+    } catch (error) {
+      setMessage(getErrorMessage(error));
+    }
   }
 
   return (
@@ -109,7 +136,7 @@ export function RoomPeople({
                   size="sm"
                   variant="ghost"
                   aria-label={`Reportar a ${person.name}`}
-                  onClick={() => setReporting(person)}
+                  onClick={() => void report(person)}
                 >
                   Reportar
                 </Button>
@@ -150,20 +177,16 @@ export function RoomPeople({
           confirmLabel="Sacar"
           busy={busy}
           onConfirm={() =>
-            void run(() => remove(removing), `${removing.name} ya no está.`)
+            void run(
+              () => removeAttendee(removing.id),
+              `${removing.name} ya no está.`,
+            )
           }
           onClose={() => setRemoving(null)}
         />
       ) : null}
       {reporting ? (
-        <ReportDialog
-          person={{ id: reporting.id, name: reporting.name }}
-          bookingId={
-            // The API ties a booking only to its mentee and its mentor.
-            reporting.host ? (info.bookingId ?? undefined) : undefined
-          }
-          onClose={() => setReporting(null)}
-        />
+        <ReportDialog {...reporting} onClose={() => setReporting(null)} />
       ) : null}
     </section>
   );

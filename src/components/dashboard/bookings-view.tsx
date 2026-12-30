@@ -79,6 +79,13 @@ const QUESTIONS: Record<
   },
 };
 
+const LEAVE_GROUP: (typeof QUESTIONS)["cancel"] = {
+  title: "¿Dejar tu lugar?",
+  description:
+    "Quedará libre para otra persona. Puedes volver a inscribirte si todavía hay lugares.",
+  confirmLabel: "Sí, dejar mi lugar",
+};
+
 function paymentResult(): string | null {
   if (typeof window === "undefined") {
     return null;
@@ -368,7 +375,10 @@ export function BookingsView() {
       void run(
         booking,
         () => cancelBooking(booking.id, reason || undefined),
-        () => "Listo, se canceló.",
+        () =>
+          booking.offering.type === "group"
+            ? "Listo, dejaste tu lugar."
+            : "Listo, se canceló.",
       );
     } else {
       void run(
@@ -461,7 +471,9 @@ export function BookingsView() {
 
       {asking ? (
         <ConfirmDialog
-          {...QUESTIONS[asking.action]}
+          {...(asking.booking.offering.type === "group"
+            ? LEAVE_GROUP
+            : QUESTIONS[asking.action])}
           busy={busyId === asking.booking.id}
           onConfirm={handleConfirmed}
           onClose={() => setAsking(null)}

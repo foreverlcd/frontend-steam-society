@@ -15,9 +15,12 @@ import {
 } from "@/components/call/call-parts";
 import { RoomPeople } from "@/components/call/room-people";
 import { ReportDialog } from "@/components/safety/report-dialog";
+import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { getCall, type CallInfo } from "@/lib/api/calls";
+import { isUnauthorized } from "@/lib/api/errors";
 import { getGroupCall } from "@/lib/api/group-sessions";
+import { useAuth } from "@/lib/auth/auth-context";
 import { useLocalMedia } from "@/lib/call/use-local-media";
 import { usePeerReport } from "@/lib/call/use-peer-report";
 import { useRoom, type RoomPerson } from "@/lib/call/use-room";
@@ -40,10 +43,15 @@ export function RoomCall({
   const group = info.kind === "group";
   const media = useLocalMedia({ startOff: group && info.role === "mentee" });
   const { bookingId, sessionId } = info;
-  const loadInfo = useCallback(
-    () => (bookingId ? getCall(bookingId) : getGroupCall(sessionId)),
-    [bookingId, sessionId],
-  );
+  const { refresh } = useAuth();
+  const loadInfo = useCallback(async () => {
+    try {
+      return await (bookingId ? getCall(bookingId) : getGroupCall(sessionId));
+    } catch (error) {
+      if (isUnauthorized(error)) void refresh();
+      throw error;
+    }
+  }, [bookingId, refresh, sessionId]);
   const room = useRoom(loadInfo, media);
   const report = usePeerReport(info);
   const [panel, setPanel] = useState<"chat" | "people" | null>(null);
@@ -122,6 +130,14 @@ export function RoomCall({
       >
         {notice}
       </p>
+
+      {room.canPlay ? null : (
+        <div className="pb-3 text-center">
+          <Button type="button" onClick={room.startAudio}>
+            Activar el sonido
+          </Button>
+        </div>
+      )}
 
       <div className="relative flex min-h-0 flex-1 gap-3 px-4">
         <Stage people={room.people} group={group} peerName={info.peerName} />

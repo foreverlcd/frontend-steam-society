@@ -113,6 +113,7 @@ export function MentorGroups({
           const taken = session.capacity - session.seatsLeft;
           const open =
             now >= new Date(session.startsAt).getTime() - OPENS_BEFORE_MS;
+          const ended = now >= new Date(session.endsAt).getTime();
           return (
             <li
               key={session.id}
@@ -137,18 +138,20 @@ export function MentorGroups({
                 )}
               </div>
               <Attendees session={session} taken={taken} />
-              <Button
-                type="button"
-                size="sm"
-                variant="ghost"
-                aria-label={`Cancelar la reunión ${session.title}`}
-                onClick={() => {
-                  setNotice(null);
-                  setCancelling(session);
-                }}
-              >
-                Cancelar la reunión
-              </Button>
+              {ended ? null : (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  aria-label={`Cancelar la reunión ${session.title}`}
+                  onClick={() => {
+                    setNotice(null);
+                    setCancelling(session);
+                  }}
+                >
+                  Cancelar la reunión
+                </Button>
+              )}
             </li>
           );
         })}

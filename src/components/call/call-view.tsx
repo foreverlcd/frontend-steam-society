@@ -20,7 +20,7 @@ import { ReportDialog } from "@/components/safety/report-dialog";
 import { Alert } from "@/components/ui/alert";
 import { Spinner } from "@/components/ui/spinner";
 import { getCall, type CallInfo } from "@/lib/api/calls";
-import { isApiError } from "@/lib/api/client";
+import { callErrorMessage } from "@/lib/call/call-error";
 import { getGroupCall } from "@/lib/api/group-sessions";
 import { useCall, type CallPhase } from "@/lib/call/use-call";
 import { useLocalMedia } from "@/lib/call/use-local-media";
@@ -63,7 +63,7 @@ export function CallView(props: { bookingId: string } | { groupId: string }) {
       .then((info) => setState({ status: "ready", info, loadedAt: Date.now() }))
       .catch((error: unknown) => {
         if (error instanceof Error && error.name === "AbortError") return;
-        setState({ status: "error", message: loadErrorMessage(error) });
+        setState({ status: "error", message: callErrorMessage(error) });
       });
     return () => controller.abort();
   }, [bookingId, id, attempt]);
@@ -348,23 +348,4 @@ function statusText(phase: CallPhase, peerName: string): string | null {
     default:
       return null;
   }
-}
-
-function loadErrorMessage(error: unknown): string {
-  if (isApiError(error)) {
-    switch (error.code) {
-      case "BOOKING_NOT_FOUND":
-      case "BOOKING_FORBIDDEN":
-        return "No encontramos esta llamada o no participas en ella.";
-      case "GROUP_SESSION_NOT_FOUND":
-        return "No encontramos esta reunión.";
-      case "GROUP_SESSIONS_DISABLED":
-        return "Las reuniones en grupo no están disponibles por ahora.";
-      case "CALL_UNAVAILABLE":
-        return "Esta reserva no tiene llamada: aún no está confirmada o fue cancelada.";
-      case "NETWORK_ERROR":
-        return "No se pudo conectar con el servidor. Revisa tu conexión.";
-    }
-  }
-  return "No pudimos cargar la llamada. Inténtalo de nuevo.";
 }
