@@ -44,7 +44,7 @@ export function GatherHero() {
 
         <div className="gather-outro mt-10 px-5 text-center">
           <h2 className="font-display text-ink mx-auto max-w-[18ch] text-3xl leading-tight font-bold tracking-tight text-balance sm:text-5xl md:max-w-none">
-            Elige con quién quieres conversar
+            Nadie empieza sabiéndolo todo
           </h2>
           <Link
             href="/mentors"

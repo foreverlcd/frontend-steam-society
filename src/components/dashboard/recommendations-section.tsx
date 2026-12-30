@@ -110,7 +110,7 @@ export function RecommendationsSection() {
       ) : null}
 
       {status === "ready" ? (
-        <ul className="mt-5 grid gap-4 md:grid-cols-2">
+        <ul className="mt-5 grid gap-4 md:grid-cols-2 lg:grid-cols-1 min-[88rem]:grid-cols-2">
           {items.map((recommendation) => (
             <li key={recommendation.mentorId}>
               <MentorCard

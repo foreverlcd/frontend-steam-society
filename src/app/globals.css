@@ -167,7 +167,8 @@
   }
 }
 
-@media (prefers-reduced-motion: no-preference) {
+/* Short windows (a phone on its side) keep the plain layout too. */
+@media (prefers-reduced-motion: no-preference) and (min-height: 36rem) {
   @supports (animation-timeline: view()) and (animation-range: contain) {
     /* 1. Portraits scattered around the headline settle into a row. */
     .gather {

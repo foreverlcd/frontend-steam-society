@@ -149,7 +149,7 @@ export function MentorDetailView({ mentorId }: { mentorId: string }) {
         setSelectedOfferingId(
           (current) =>
             current ??
-            // A free session first: it is what most people come for.
+            // A free session first, so a paid one is always a choice.
             data.offerings.find(
               (offering) => isBookable(offering) && offering.isFree,
             )?.id ??

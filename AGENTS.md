@@ -123,6 +123,9 @@ Las reservas de pago quedan en `awaiting_payment` hasta que el módulo de pagos 
 - Quien usa la app puede no tener experiencia con apps: una decisión por pantalla, palabras comunes (sesión, charla, horarios; no "oferta", "franja", "dashboard" ni "mentorada") y nada que se pregunte dos veces.
 - Menú: máximo 4 pestañas por rol (`app-header.tsx`). Iconos de `lucide-react`, siempre con texto.
 - Next conserva vivas las páginas ocultas: limpia en el cleanup del efecto los avisos y estados que no deban seguir al volver.
+- Fotos de la portada en `public/landing`: decorativas, `alt` vacío, sin nombre, cita ni perfil. Solo entran fotos que el desarrollador haya autorizado; el repo es público.
+- Animaciones de scroll solo con CSS en `globals.css`, dentro de la regla de movimiento reducido, soporte y altura mínima. No anides otra `@media` de altura ahí dentro: el build la descarta sin avisar. Revisa siempre también el diseño quieto.
+- El menú lateral ocupa 15rem desde 1024 px: para columnas usa el ancho real de la página (`min-[88rem]:` con panel lateral), no el de la ventana.
 - Mobile-first. Usa los tokens de `src/app/globals.css` (`brand`, `accent`, `canvas`, `ink`, `muted`, `line`) antes de inventar colores.
 - Atomic design pragmático: los primitivos van en `components/ui`; las moléculas de formulario en `components/forms`; los organismos de cada dominio en `components/<dominio>`. No muevas componentes existentes solo por estética.
 - Accesibilidad mínima obligatoria: labels asociados, foco visible, `aria-invalid`/`aria-describedby` en errores, botones con texto, contraste suficiente.

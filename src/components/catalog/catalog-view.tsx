@@ -355,6 +355,7 @@ export function CatalogView() {
           <MentorCard
             key={mentor.userId}
             mentor={mentor}
+            heading="h2"
             footer={
               mentor.offerings.length > 0 ? (
                 <ul className="space-y-1.5">

@@ -24,9 +24,9 @@ export function GroupReveal() {
             Es difícil ser lo que no ves
           </h2>
           <p className="mt-5 text-base leading-7 text-white/85 sm:text-lg">
-            Solo el 35 % de quienes estudian carreras STEM en la educación
-            superior son mujeres. Conocer a una que ya está ahí cambia la
-            pregunta de «¿podré?» a «¿por dónde empiezo?».
+            En el mundo, solo el 35 % de quienes estudian carreras STEM en la
+            educación superior son mujeres. Conocer a una que ya está ahí cambia
+            la pregunta de «¿podré?» a «¿por dónde empiezo?».
           </p>
           <p className="mt-4 text-sm text-white/70">
             Fuente:{" "}

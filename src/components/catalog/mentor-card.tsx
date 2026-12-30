@@ -27,6 +27,7 @@ export function MentorCard({
   badge,
   reason,
   footer,
+  heading: Heading = "h3",
 }: {
   mentor: CardMentor;
   /** How well she matches, when it is known. */
@@ -35,6 +36,7 @@ export function MentorCard({
   reason?: string;
   /** Price or length of the session. */
   footer?: ReactNode;
+  heading?: "h2" | "h3";
 }) {
   const name = mentorDisplayName(mentor);
   const areas = mentor.areas
@@ -51,9 +53,9 @@ export function MentorCard({
       <div className="flex gap-4">
         <MentorAvatar name={name} area={mentor.areas[0]?.name} />
         <div className="min-w-0 flex-1">
-          <h3 className="text-ink text-lg leading-tight font-semibold">
+          <Heading className="text-ink text-lg leading-tight font-semibold">
             {name}
-          </h3>
+          </Heading>
           <p className="text-brand-700 mt-1 line-clamp-2 text-sm font-semibold">
             {mentor.headline ?? "Mentora STEAM"}
           </p>

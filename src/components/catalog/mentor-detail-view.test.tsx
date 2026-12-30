@@ -110,6 +110,31 @@ beforeEach(() => {
 });
 
 describe("MentorDetailView", () => {
+  it("starts on a free session even when a paid one comes first", async () => {
+    mocks.getMentor.mockResolvedValue({
+      ...mentor,
+      offerings: [
+        {
+          ...mentor.offerings[0],
+          id: "offering-paid",
+          title: "Revisión de portafolio",
+          isFree: false,
+          priceMinor: 5000,
+        },
+        ...mentor.offerings,
+      ],
+    });
+    render(<MentorDetailView mentorId="mentor-1" />);
+
+    await waitFor(() => expect(mocks.getMentorSlots).toHaveBeenCalled());
+    expect(JSON.stringify(mocks.getMentorSlots.mock.calls)).toContain(
+      "offering-1",
+    );
+    expect(JSON.stringify(mocks.getMentorSlots.mock.calls)).not.toContain(
+      "offering-paid",
+    );
+  });
+
   it("shows the mentor profile and books a selected slot", async () => {
     render(<MentorDetailView mentorId="mentor-1" />);
 

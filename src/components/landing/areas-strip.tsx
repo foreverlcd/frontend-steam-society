@@ -61,7 +61,12 @@ export function AreasStrip() {
             Pregunta lo que no sale en Google
           </h2>
         </div>
-        <ul className="areas-track mt-4 sm:mt-6" aria-label="Áreas STEAM">
+        <ul
+          // Without the animation it scrolls sideways, also with the keyboard.
+          tabIndex={0}
+          className="areas-track focus-visible:ring-brand-500 mt-4 rounded-3xl focus-visible:ring-2 focus-visible:outline-none sm:mt-6"
+          aria-label="Áreas STEAM"
+        >
           {AREAS.map((area) => (
             <li
               key={area.letter}
