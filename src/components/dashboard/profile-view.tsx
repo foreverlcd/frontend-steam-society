@@ -59,6 +59,7 @@ export function ProfileView() {
   const [options, setOptions] = useState<OnboardingData["options"] | null>(
     null,
   );
+  const [questionnaireDone, setQuestionnaireDone] = useState(false);
   const [saving, setSaving] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
@@ -78,6 +79,7 @@ export function ProfileView() {
         }
 
         setOptions(onboarding.options);
+        setQuestionnaireDone(onboarding.completion.complete);
 
         if (profile.role === "mentor") {
           setMentor(
@@ -176,7 +178,8 @@ export function ProfileView() {
                     {MENTOR_STATUS_LABELS[mentor.status]}
                   </Badge>
                 </div>
-                {mentor.status === "draft" || mentor.status === "rejected" ? (
+                {questionnaireDone &&
+                (mentor.status === "draft" || mentor.status === "rejected") ? (
                   <Button
                     type="button"
                     size="sm"
@@ -187,6 +190,19 @@ export function ProfileView() {
                   </Button>
                 ) : null}
               </div>
+              {!questionnaireDone &&
+              (mentor.status === "draft" || mentor.status === "rejected") ? (
+                <p className="text-muted mt-3 text-sm">
+                  Para enviarlo a revisión, primero{" "}
+                  <Link
+                    href="/onboarding"
+                    className="text-brand-700 font-semibold underline"
+                  >
+                    responde el cuestionario
+                  </Link>
+                  .
+                </p>
+              ) : null}
               {mentor.status === "rejected" && mentor.rejectionReason ? (
                 <p className="text-danger-700 mt-3 text-sm">
                   Motivo del rechazo: {mentor.rejectionReason}
@@ -265,7 +281,7 @@ export function ProfileView() {
                 href="/onboarding"
                 className="text-muted hover:text-ink self-center px-3 py-2 text-sm font-medium"
               >
-                Editar mis intereses
+                {isMentor ? "Editar mi cuestionario" : "Editar mis intereses"}
               </Link>
             </div>
           </form>

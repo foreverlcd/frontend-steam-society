@@ -16,6 +16,8 @@ import {
   priceLabel,
 } from "@/lib/catalog/format";
 
+const RECOMMENDATIONS_LIMIT = 3;
+
 type Status = "loading" | "ready" | "empty" | "needs-profile" | "error";
 
 export function RecommendationsSection() {
@@ -31,7 +33,7 @@ export function RecommendationsSection() {
 
     const controller = new AbortController();
 
-    void getRecommendations(3, controller.signal)
+    void getRecommendations(RECOMMENDATIONS_LIMIT, controller.signal)
       .then((response) => {
         if (controller.signal.aborted) {
           return;
@@ -156,6 +158,21 @@ export function RecommendationsSection() {
               </Link>
             </li>
           ))}
+          {items.length < RECOMMENDATIONS_LIMIT ? (
+            <li>
+              <Link
+                href="/mentors"
+                className="border-line hover:border-brand-300 hover:bg-brand-50/40 flex h-full flex-col justify-center rounded-2xl border border-dashed p-5 transition"
+              >
+                <span className="text-ink text-base font-semibold">
+                  Conoce a más mentoras
+                </span>
+                <span className="text-muted mt-2 text-sm leading-6">
+                  Explora el catálogo y filtra por el área que te interesa.
+                </span>
+              </Link>
+            </li>
+          ) : null}
         </ul>
       ) : null}
     </section>

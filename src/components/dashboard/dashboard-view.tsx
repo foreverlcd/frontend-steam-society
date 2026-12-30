@@ -33,7 +33,7 @@ export function DashboardView() {
       </header>
 
       <div className="mt-8">
-        <OnboardingCard />
+        {user.role === "mentor" ? null : <OnboardingCard />}
       </div>
 
       <div className="mt-5">

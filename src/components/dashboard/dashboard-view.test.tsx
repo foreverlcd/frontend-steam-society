@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "@/lib/api/client";
 import { DashboardView } from "./dashboard-view";
@@ -8,6 +8,7 @@ const mocks = vi.hoisted(() => ({
   refresh: vi.fn(),
   listBookings: vi.fn(),
   getProfile: vi.fn(),
+  submitMentorProfile: vi.fn(),
   getOnboarding: vi.fn(),
   listOfferings: vi.fn(),
   getAvailability: vi.fn(),
@@ -41,7 +42,7 @@ vi.mock("@/lib/auth/auth-context", () => {
 });
 
 vi.mock("@/components/onboarding/onboarding-card", () => ({
-  OnboardingCard: () => null,
+  OnboardingCard: () => <div>Tus intereses</div>,
 }));
 
 vi.mock("@/components/dashboard/recommendations-section", () => ({
@@ -58,6 +59,7 @@ vi.mock("@/lib/api/onboarding", () => ({
 
 vi.mock("@/lib/api/profiles", () => ({
   getProfile: mocks.getProfile,
+  submitMentorProfile: mocks.submitMentorProfile,
 }));
 
 vi.mock("@/lib/api/scheduling", () => ({
@@ -178,7 +180,7 @@ describe("DashboardView", () => {
       await screen.findByText("Prepara tu perfil de mentora"),
     ).toBeInTheDocument();
     expect(screen.getByText("Borrador")).toBeInTheDocument();
-    expect(screen.getByText("Completa tu perfil").textContent).toContain(
+    expect(screen.getByText("Responde el cuestionario").textContent).toContain(
       "(hecho)",
     );
     expect(screen.getByText("Crea una oferta activa").textContent).toContain(
@@ -196,7 +198,7 @@ describe("DashboardView", () => {
 
     render(<DashboardView />);
 
-    const step = await screen.findByText("Completa tu perfil");
+    const step = await screen.findByText("Responde el cuestionario");
     expect(step.textContent).toContain("(pendiente)");
   });
 
@@ -284,9 +286,50 @@ describe("DashboardView", () => {
 
     render(<DashboardView />);
 
-    const step = await screen.findByText("Completa tu perfil");
+    const step = await screen.findByText("Responde el cuestionario");
     expect(step.textContent).toContain("(pendiente)");
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("sends a new mentor to the questionnaire and locks later steps", async () => {
+    mocks.role = "mentor";
+    mocks.getProfile.mockResolvedValue({ role: "mentor", profile: null });
+    mocks.getOnboarding.mockResolvedValue({
+      completion: { complete: false, missing: ["city"] },
+    });
+
+    render(<DashboardView />);
+
+    expect(
+      await screen.findByRole("link", { name: "Responder" }),
+    ).toHaveAttribute("href", "/onboarding");
+    expect(screen.queryByText("Tus intereses")).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Enviar a revisión" }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("link", { name: "Crear oferta" }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getAllByText("Se abre cuando aprobemos tu perfil"),
+    ).toHaveLength(2);
+  });
+
+  it("submits the profile for review from the checklist", async () => {
+    mocks.role = "mentor";
+    mocks.submitMentorProfile.mockResolvedValue(
+      mentorProfile({ status: "pending_review" }),
+    );
+
+    render(<DashboardView />);
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Enviar a revisión" }),
+    );
+
+    expect(await screen.findByText("En revisión")).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Enviar a revisión" }),
+    ).not.toBeInTheDocument();
   });
 
   it("shows an error with retry when the checklist cannot load", async () => {
