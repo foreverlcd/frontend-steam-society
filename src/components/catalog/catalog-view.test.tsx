@@ -181,7 +181,7 @@ describe("CatalogView", () => {
     expect(screen.getByText("Ingeniera de software")).toBeTruthy();
     expect(screen.queryByText(/Bio larga/)).toBeNull();
     // Three areas on the mentor, only two chips on the card.
-    const list = screen.getByText("Lima, PE").previousElementSibling;
+    const list = screen.getByText("Lima, Perú").previousElementSibling;
     expect(list?.querySelectorAll("li")).toHaveLength(2);
     expect(screen.queryByText("Robótica")).toBeNull();
   });

@@ -42,10 +42,10 @@ const CODE_MESSAGES: Record<string, string> = {
     "Otra persona actualizó este perfil. Recarga y vuelve a intentarlo.",
   INVALID_MENTOR_STATUS_TRANSITION:
     "El perfil ya no está en un estado que permita esta acción. Recarga la bandeja.",
-  OFFERING_NOT_FOUND: "La oferta no existe o ya no está disponible.",
-  OFFERING_ARCHIVED: "Esta oferta está archivada.",
+  OFFERING_NOT_FOUND: "La charla no existe o ya no está disponible.",
+  OFFERING_ARCHIVED: "Esta charla ya no se ofrece.",
   INVALID_OFFERING_PRICE:
-    "Una oferta gratuita debe costar 0; una de pago debe tener un precio mayor a 0.",
+    "Una charla gratuita debe costar 0; una de pago debe tener un precio mayor a 0.",
   INVALID_CURRENCY: "La moneda debe ser un código ISO 4217 válido.",
   INVALID_TIMEZONE: "La zona horaria no es válida.",
   INVALID_AVAILABILITY_RANGE: "Revisa el rango de disponibilidad.",

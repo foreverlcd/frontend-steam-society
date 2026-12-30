@@ -46,7 +46,12 @@ export function useOnboarding() {
         setStatus("error");
       });
 
-    return () => controller.abort();
+    return () => {
+      controller.abort();
+      // Next keeps visited pages alive while hidden: without this, coming back
+      // would act on the old answers (and bounce to the questions again).
+      setStatus("loading");
+    };
   }, [refresh, reloadToken]);
 
   return { data, status, error, reload, setData };

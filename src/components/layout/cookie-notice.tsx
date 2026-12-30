@@ -45,7 +45,7 @@ export function CookieNotice() {
     <div
       role="region"
       aria-label="Aviso de cookies"
-      className="border-line fixed inset-x-3 bottom-3 z-30 flex items-center gap-3 rounded-2xl border bg-white p-3 shadow-xl sm:right-auto sm:left-4 sm:max-w-sm"
+      className="border-line fixed inset-x-3 bottom-[calc(0.75rem+var(--bottom-bar,0px))] z-30 flex items-center gap-3 rounded-2xl border bg-white p-3 shadow-xl sm:right-auto sm:left-4 sm:max-w-sm"
     >
       <p className="text-muted text-xs leading-5">
         Usamos una sola cookie, necesaria para mantener tu sesión. Sin

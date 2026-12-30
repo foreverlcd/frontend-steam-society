@@ -9,7 +9,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { listBookings, type Booking } from "@/lib/api/bookings";
 import { getErrorMessage, isUnauthorized } from "@/lib/api/errors";
 import { useAuth } from "@/lib/auth/auth-context";
-import { formatDateTime } from "@/lib/catalog/format";
+import { formatSessionDate } from "@/lib/catalog/format";
 
 // Mirrors the call window of the API (calls.service.ts): it opens 15 minutes
 // before the session starts and closes 30 minutes after it ends.
@@ -102,11 +102,12 @@ export function countdownLabel(startsAt: string, now: number): string {
   return `Empieza en ${days} ${days === 1 ? "día" : "días"}`;
 }
 
-function mentorName(booking: Booking): string {
+function otherName(booking: Booking, isMentor: boolean): string {
+  const person = isMentor ? booking.mentee : booking.mentor;
+
   return (
-    [booking.mentor.firstName, booking.mentor.lastName]
-      .filter(Boolean)
-      .join(" ") || "tu mentora"
+    [person.firstName, person.lastName].filter(Boolean).join(" ") ||
+    (isMentor ? "tu mentee" : "tu mentora")
   );
 }
 
@@ -118,7 +119,7 @@ export function NextSessionCard() {
   const [now, setNow] = useState(() => Date.now());
 
   useEffect(() => {
-    if (!user || user.role !== "mentee") {
+    if (!user || user.role === "admin") {
       return;
     }
 
@@ -163,9 +164,11 @@ export function NextSessionCard() {
     return () => clearInterval(timer);
   }, [booking]);
 
-  if (!user || user.role !== "mentee") {
+  if (!user || user.role === "admin") {
     return null;
   }
+
+  const isMentor = user.role === "mentor";
 
   if (status === "loading") {
     return (
@@ -184,15 +187,29 @@ export function NextSessionCard() {
         <Alert tone="error">
           {error ?? "No pudimos cargar tu próxima sesión."}
         </Alert>
-        <div className="mt-5">
-          <RecommendationsSection />
-        </div>
+        {isMentor ? null : (
+          <div className="mt-5">
+            <RecommendationsSection />
+          </div>
+        )}
       </>
     );
   }
 
   if (!booking) {
-    return <RecommendationsSection />;
+    return isMentor ? (
+      <section className="border-line rounded-3xl border bg-white p-6 shadow-sm">
+        <h2 className="text-ink text-xl font-semibold tracking-tight">
+          Todo listo. Ya pueden encontrarte
+        </h2>
+        <p className="text-muted mt-2 text-base leading-7">
+          Aún no tienes sesiones confirmadas. Cuando alguien te pida una, la
+          verás aquí.
+        </p>
+      </section>
+    ) : (
+      <RecommendationsSection />
+    );
   }
 
   const open = isCallOpen(booking, now);
@@ -202,34 +219,36 @@ export function NextSessionCard() {
       <p className="text-accent-300 text-xs font-semibold tracking-[0.18em] uppercase">
         Tu próxima sesión
       </p>
-      <h2 className="mt-2 text-xl font-semibold tracking-tight">
-        {booking.offering.title}
+      <h2 className="mt-2 text-2xl font-semibold tracking-tight">
+        Con {otherName(booking, isMentor)}
       </h2>
-      <p className="mt-2 text-sm text-white/80">
-        Con {mentorName(booking)} ·{" "}
-        {formatDateTime(booking.session.startsAt, booking.mentee.timezone)}
+      <p className="mt-2 text-base text-white/90">
+        {formatSessionDate(
+          booking.session.startsAt,
+          isMentor ? booking.mentor.timezone : booking.mentee.timezone,
+        )}
       </p>
-      <p className="mt-1 text-sm font-semibold text-white">
+      <p className="mt-1 text-base font-semibold text-white">
         {countdownLabel(booking.session.startsAt, now)}
       </p>
       <div className="mt-5 flex flex-wrap items-center gap-3">
         {open ? (
           <Link
             href={`/call/${booking.id}`}
-            className={buttonClassName({ size: "md" })}
+            className={buttonClassName({ size: "lg" })}
           >
             Entrar a la llamada
           </Link>
         ) : (
-          <p className="text-xs text-white/70">
-            La llamada se habilita 15 minutos antes de la hora de inicio.
+          <p className="text-sm text-white/80">
+            El botón para entrar aparece aquí 15 minutos antes.
           </p>
         )}
         <Link
           href="/dashboard/bookings"
-          className="text-accent-300 text-xs font-semibold underline"
+          className="text-accent-300 inline-flex min-h-11 items-center text-sm font-semibold underline"
         >
-          Ver mis reservas
+          Ver mis sesiones
         </Link>
       </div>
     </section>

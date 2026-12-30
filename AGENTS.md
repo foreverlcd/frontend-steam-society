@@ -100,7 +100,8 @@ El arnés completo está en `../backend-steam-society/docs/HARNESS.md`: roles, d
 ### Pantallas que consumen el contrato
 
 - `/mentors` y `/mentors/[id]`: catálogo, detalle, slots y solicitud de reserva.
-- `/dashboard`: onboarding, recomendaciones y accesos rápidos por rol.
+- `/onboarding`: una pregunta por pantalla (títulos en `src/lib/onboarding/screens.ts`), presentación y envío de la mentora; con todo respondido muestra "Tus respuestas". `/onboarding/schedule`: días y horas de la mentora aprobada.
+- `/dashboard`: lo siguiente que hay que hacer (próxima sesión, recomendaciones o pasos de la mentora). Todo `/dashboard/*` exige el onboarding completo.
 - `/dashboard/offerings`, `/dashboard/availability`, `/dashboard/bookings` y `/dashboard/profile`: programación, reservas y perfil.
 - `/admin`: Resumen con las colas que requieren atención.
 - `/admin/reports`, `/admin/mentors`, `/admin/people` y `/admin/bookings`: moderación de reportes, revisión de mentoras, personas (suspender/reactivar) y reservas (cancelar).
@@ -110,7 +111,7 @@ Las reservas de pago quedan en `awaiting_payment` hasta que el módulo de pagos 
 ## Autenticación y autorización
 
 - `AuthProvider` vive en el layout raíz y resuelve `GET /v1/me` al montar.
-- `RequireAuth` protege el grupo `(app)`; `RequireGuest` protege `(auth)`.
+- `RequireAuth` protege los grupos `(app)` y `(focus)` (pantallas de una sola tarea, sin menú: onboarding y videollamada); `RequireGuest` protege `(auth)`.
 - Los roles son `mentee`, `mentor` y `admin`. El registro público solo permite `mentee` y `mentor`; nunca `admin`.
 - Redirección por rol: mentee/mentor → `/dashboard`; admin → `/admin`.
 - La sesión puede expirar. Ante `401`, limpia el estado y manda a `/login`. No muestres datos privados antes de confirmar la sesión.
@@ -119,6 +120,9 @@ Las reservas de pago quedan en `awaiting_payment` hasta que el módulo de pagos 
 ## UI
 
 - Español para todo el texto visible. Tono cercano, claro y profesional; nada de copy que prometa funciones que aún no existen.
+- Quien usa la app puede no tener experiencia con apps: una decisión por pantalla, palabras comunes (sesión, charla, horarios; no "oferta", "franja", "dashboard" ni "mentorada") y nada que se pregunte dos veces.
+- Menú: máximo 4 pestañas por rol (`app-header.tsx`). Iconos de `lucide-react`, siempre con texto.
+- Next conserva vivas las páginas ocultas: limpia en el cleanup del efecto los avisos y estados que no deban seguir al volver.
 - Mobile-first. Usa los tokens de `src/app/globals.css` (`brand`, `accent`, `canvas`, `ink`, `muted`, `line`) antes de inventar colores.
 - Atomic design pragmático: los primitivos van en `components/ui`; las moléculas de formulario en `components/forms`; los organismos de cada dominio en `components/<dominio>`. No muevas componentes existentes solo por estética.
 - Accesibilidad mínima obligatoria: labels asociados, foco visible, `aria-invalid`/`aria-describedby` en errores, botones con texto, contraste suficiente.

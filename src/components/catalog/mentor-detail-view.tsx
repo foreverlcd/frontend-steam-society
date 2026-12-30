@@ -1,12 +1,13 @@
 "use client";
 
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonClassName } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
+import { ConfirmEmailActions } from "@/components/auth/confirm-email-actions";
 import { ReportDialog } from "@/components/safety/report-dialog";
 import { createBooking, type Booking } from "@/lib/api/bookings";
 import { BookingTimeline } from "@/components/bookings/booking-timeline";
@@ -20,11 +21,13 @@ import { getProfile, type MenteeProfile } from "@/lib/api/profiles";
 import { getMentorSlots, type Slot } from "@/lib/api/scheduling";
 import { useAuth } from "@/lib/auth/auth-context";
 import {
+  countryName,
   formatAreas,
-  formatDateTime,
+  formatClock,
   formatDayHeading,
   formatLanguages,
   formatPrice,
+  formatSessionDate,
   mentorDisplayName,
 } from "@/lib/catalog/format";
 
@@ -100,6 +103,7 @@ export function MentorDetailView({ mentorId }: { mentorId: string }) {
   const [slotsError, setSlotsError] = useState<string | null>(null);
   const [visibleDays, setVisibleDays] = useState(DAYS_PAGE_SIZE);
   const [selectedSlot, setSelectedSlot] = useState<string | null>(null);
+  const bookingRef = useRef<HTMLElement>(null);
   const [message, setMessage] = useState("");
   const [booking, setBooking] = useState<Booking | null>(null);
   const [bookingError, setBookingError] = useState<string | null>(null);
@@ -110,6 +114,16 @@ export function MentorDetailView({ mentorId }: { mentorId: string }) {
   );
   const [profileStatus, setProfileStatus] = useState<"loading" | "ready">(
     "loading",
+  );
+
+  // Next keeps this page alive after leaving it: start clean next time.
+  useEffect(
+    () => () => {
+      setBooking(null);
+      setSelectedSlot(null);
+      setMessage("");
+    },
+    [],
   );
 
   const selectedOffering = useMemo(
@@ -248,11 +262,20 @@ export function MentorDetailView({ mentorId }: { mentorId: string }) {
     setSelectedSlot(null);
   }
 
+  /** Swaps the hours for the request form, or back, and shows the change. */
+  function chooseSlot(startsAt: string | null) {
+    setSelectedSlot(startsAt);
+    setBookingError(null);
+    requestAnimationFrame(() =>
+      bookingRef.current?.scrollIntoView?.({ block: "start" }),
+    );
+  }
+
   async function handleBooking(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
     if (!selectedOffering || !selectedSlot) {
-      setBookingError("Elige una oferta y un horario disponible.");
+      setBookingError("Elige un horario.");
       return;
     }
 
@@ -267,11 +290,7 @@ export function MentorDetailView({ mentorId }: { mentorId: string }) {
       });
 
       setBooking(created);
-      setSlots((current) =>
-        current.filter((slot) => slot.startsAt !== selectedSlot),
-      );
-      setSelectedSlot(null);
-      setMessage("");
+      window.scrollTo?.(0, 0);
     } catch (caught: unknown) {
       if (isUnauthorized(caught)) {
         void refresh();
@@ -305,7 +324,38 @@ export function MentorDetailView({ mentorId }: { mentorId: string }) {
             className: "mt-4",
           })}
         >
-          Volver al catálogo
+          Volver a las mentoras
+        </Link>
+      </div>
+    );
+  }
+
+  if (booking) {
+    return (
+      <div className="mx-auto w-full max-w-xl px-5 py-10 sm:px-8">
+        <h1 className="text-ink text-3xl font-semibold tracking-tight">
+          ¡Listo! Tu solicitud fue enviada
+        </h1>
+        <p className="text-ink mt-4 text-lg font-medium">
+          Con {mentorDisplayName(mentor)}
+          <span className="block">
+            {selectedSlot ? formatSessionDate(selectedSlot) : null}
+          </span>
+        </p>
+        <p className="text-muted mt-4 text-base leading-7">
+          Ahora la mentora debe aceptarla. Lo verás en Sesiones, y ahí mismo
+          aparecerá el botón para entrar a la videollamada.
+        </p>
+        <BookingTimeline
+          status={booking.status}
+          expiresAt={booking.expiresAt}
+          className="mt-6"
+        />
+        <Link
+          href="/dashboard/bookings"
+          className={buttonClassName({ size: "lg", className: "mt-8 w-full" })}
+        >
+          Ver mis sesiones
         </Link>
       </div>
     );
@@ -314,6 +364,8 @@ export function MentorDetailView({ mentorId }: { mentorId: string }) {
   const canBook =
     user?.role === "mentee" && profileStatus === "ready" && menteeProfile;
   const groups = groupSlotsByDay(slots);
+  const onlyOffering = mentor.offerings.length === 1;
+  const choosingSlot = !selectedSlot;
 
   return (
     <div className="mx-auto w-full max-w-5xl px-5 py-10 sm:px-8">
@@ -321,27 +373,24 @@ export function MentorDetailView({ mentorId }: { mentorId: string }) {
         href="/mentors"
         className="text-muted hover:text-ink text-sm font-medium"
       >
-        ← Volver al catálogo
+        ← Volver a las mentoras
       </Link>
 
       <header className="mt-5 grid gap-6 lg:grid-cols-[1.4fr_0.6fr]">
         <div>
-          <p className="text-brand-700 text-xs font-semibold tracking-[0.18em] uppercase">
-            Perfil de mentora
-          </p>
           <h1 className="text-ink mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">
             {mentorDisplayName(mentor)}
           </h1>
           <p className="text-muted mt-2 text-base">
             {mentor.headline ?? "Mentora STEAM"}
           </p>
-          <p className="text-muted mt-4 max-w-2xl text-sm leading-6">
-            {mentor.bio ?? "Esta mentora todavía no escribió su biografía."}
+          <p className="text-muted mt-4 max-w-2xl text-base leading-7 whitespace-pre-line">
+            {mentor.bio ?? "Esta mentora todavía no escribió su presentación."}
           </p>
         </div>
 
         <aside className="border-line h-fit rounded-3xl border bg-white p-5 shadow-sm">
-          <dl className="space-y-3 text-sm">
+          <dl className="grid grid-cols-2 gap-3 text-sm lg:grid-cols-1">
             <div>
               <dt className="text-muted text-xs font-medium">Áreas</dt>
               <dd className="text-ink mt-1">{formatAreas(mentor)}</dd>
@@ -353,8 +402,9 @@ export function MentorDetailView({ mentorId }: { mentorId: string }) {
             <div>
               <dt className="text-muted text-xs font-medium">Ubicación</dt>
               <dd className="text-ink mt-1">
-                {[mentor.city, mentor.country].filter(Boolean).join(", ") ||
-                  "Sin completar"}
+                {[mentor.city, countryName(mentor.country)]
+                  .filter(Boolean)
+                  .join(", ") || "Sin completar"}
               </dd>
             </div>
             <div>
@@ -384,37 +434,42 @@ export function MentorDetailView({ mentorId }: { mentorId: string }) {
         ) : null}
       </header>
 
-      <section className="mt-10">
-        <h2 className="text-ink text-xl font-semibold tracking-tight">
-          Ofertas de mentoría
-        </h2>
-        {mentor.offerings.length === 0 ? (
-          <p className="border-line text-muted mt-4 rounded-2xl border border-dashed px-5 py-8 text-sm">
-            Esta mentora todavía no publicó ofertas activas.
-          </p>
-        ) : (
-          <div className="mt-4 grid gap-3 sm:grid-cols-2">
-            {mentor.offerings.map((offering) => (
-              <OfferingCard
-                key={offering.id}
-                offering={offering}
-                selected={offering.id === selectedOfferingId}
-                onSelect={() => {
-                  if (isBookable(offering)) {
-                    selectOffering(offering.id);
-                  }
-                }}
-              />
-            ))}
-          </div>
-        )}
-      </section>
+      {onlyOffering ? null : (
+        <section className="mt-10">
+          <h2 className="text-ink text-xl font-semibold tracking-tight">
+            ¿Sobre qué quieres conversar?
+          </h2>
+          {mentor.offerings.length === 0 ? (
+            <p className="border-line text-muted mt-4 rounded-2xl border border-dashed px-5 py-8 text-sm">
+              Esta mentora todavía no abrió sus horarios. Prueba con otra.
+            </p>
+          ) : (
+            <div className="mt-4 grid gap-3 sm:grid-cols-2">
+              {mentor.offerings.map((offering) => (
+                <OfferingCard
+                  key={offering.id}
+                  offering={offering}
+                  selected={offering.id === selectedOfferingId}
+                  onSelect={() => {
+                    if (isBookable(offering)) {
+                      selectOffering(offering.id);
+                    }
+                  }}
+                />
+              ))}
+            </div>
+          )}
+        </section>
+      )}
 
       {selectedOffering ? (
-        <section className="border-line mt-8 rounded-3xl border bg-white p-6 shadow-sm">
+        <section
+          ref={bookingRef}
+          className="border-line mt-8 scroll-mt-20 rounded-3xl border bg-white p-5 shadow-sm sm:p-6"
+        >
           <div>
             <h2 className="text-ink text-xl font-semibold tracking-tight">
-              Elige un horario
+              {choosingSlot ? "Elige un horario" : "Pide tu sesión"}
             </h2>
             <p className="text-muted mt-1 text-sm">
               {selectedOffering.title} · {selectedOffering.durationMinutes} min
@@ -424,10 +479,10 @@ export function MentorDetailView({ mentorId }: { mentorId: string }) {
 
           {!user ? (
             <Alert tone="info" className="mt-4">
-              <p>Para reservar necesitas una cuenta de mentorada. Es gratis.</p>
+              <p>Para pedir una sesión crea tu cuenta. Es gratis.</p>
               <div className="mt-3 flex flex-wrap gap-2">
                 <Link
-                  href="/register"
+                  href="/register?role=mentee"
                   className={buttonClassName({ size: "sm" })}
                 >
                   Crear cuenta
@@ -445,103 +500,106 @@ export function MentorDetailView({ mentorId }: { mentorId: string }) {
             </Alert>
           ) : null}
 
-          <details className="mt-4">
-            <summary className="text-brand-700 cursor-pointer text-sm font-medium">
-              Cambiar fechas
-            </summary>
-            <div className="mt-3 grid max-w-md grid-cols-2 gap-3">
-              <label className="space-y-1.5">
-                <span className="text-ink text-xs font-medium">Desde</span>
-                <Input
-                  type="date"
-                  value={fromDate}
-                  min={toDateInput(today)}
-                  onChange={(event) => handleFromDateChange(event.target.value)}
-                />
-              </label>
-              <label className="space-y-1.5">
-                <span className="text-ink text-xs font-medium">Hasta</span>
-                <Input
-                  type="date"
-                  value={toDate}
-                  min={fromDate}
-                  onChange={(event) => handleToDateChange(event.target.value)}
-                />
-              </label>
-            </div>
-          </details>
-
-          {slotsStatus === "loading" ? (
-            <div className="text-muted mt-6 flex items-center gap-3 text-sm">
-              <Spinner className="size-4" />
-              <span>Buscando horarios disponibles…</span>
-            </div>
-          ) : null}
-
-          {slotsStatus === "error" ? (
-            <Alert tone="error" className="mt-6">
-              {slotsError ?? "No pudimos cargar los horarios."}
-            </Alert>
-          ) : null}
-
-          {slotsStatus === "ready" && slots.length === 0 ? (
-            <p className="border-line text-muted mt-6 rounded-2xl border border-dashed px-5 py-8 text-sm">
-              No hay horarios disponibles en este rango. Prueba con otras
-              fechas.
-            </p>
-          ) : null}
-
-          {slotsStatus === "ready" && groups.length > 0 ? (
-            <div className="mt-6 space-y-5">
-              {groups.slice(0, visibleDays).map(([day, daySlots]) => (
-                <div key={day}>
-                  <h3 className="text-ink text-sm font-semibold">
-                    {formatDayHeading(day)}
-                  </h3>
-                  <div className="mt-2 flex flex-wrap gap-2">
-                    {daySlots.map((slot) => (
-                      <button
-                        key={slot.startsAt}
-                        type="button"
-                        onClick={() => setSelectedSlot(slot.startsAt)}
-                        aria-pressed={selectedSlot === slot.startsAt}
-                        className={
-                          selectedSlot === slot.startsAt
-                            ? "border-brand-600 bg-brand-600 min-h-11 rounded-xl border px-4 py-2 text-sm font-semibold text-white"
-                            : "border-line text-ink hover:border-brand-300 hover:bg-brand-50 min-h-11 rounded-xl border bg-white px-4 py-2 text-sm font-semibold transition"
-                        }
-                      >
-                        {slot.localStart.slice(11, 16)}
-                      </button>
-                    ))}
-                  </div>
+          {choosingSlot ? (
+            <>
+              {slotsStatus === "loading" ? (
+                <div className="text-muted mt-6 flex items-center gap-3 text-sm">
+                  <Spinner className="size-4" />
+                  <span>Buscando horarios disponibles…</span>
                 </div>
-              ))}
-              {groups.length > visibleDays ? (
-                <Button
-                  type="button"
-                  variant="secondary"
-                  onClick={() => setVisibleDays((n) => n + DAYS_PAGE_SIZE)}
-                >
-                  Ver más días
-                </Button>
               ) : null}
-            </div>
+
+              {slotsStatus === "error" ? (
+                <Alert tone="error" className="mt-6">
+                  {slotsError ?? "No pudimos cargar los horarios."}
+                </Alert>
+              ) : null}
+
+              {slotsStatus === "ready" && slots.length === 0 ? (
+                <p className="border-line text-muted mt-6 rounded-2xl border border-dashed px-5 py-8 text-sm">
+                  No tiene horarios libres en estas fechas. Prueba con otras
+                  fechas o con otra mentora.
+                </p>
+              ) : null}
+
+              {slotsStatus === "ready" && groups.length > 0 ? (
+                <div className="mt-6 space-y-5">
+                  {groups.slice(0, visibleDays).map(([day, daySlots]) => (
+                    <div key={day}>
+                      <h3 className="text-ink text-sm font-semibold">
+                        {formatDayHeading(day)}
+                      </h3>
+                      <div className="mt-2 flex flex-wrap gap-2">
+                        {daySlots.map((slot) => (
+                          <button
+                            key={slot.startsAt}
+                            type="button"
+                            onClick={() => chooseSlot(slot.startsAt)}
+                            disabled={!canBook}
+                            className="border-brand-300 text-brand-800 hover:border-brand-600 hover:bg-brand-50 focus-visible:ring-brand-500 min-h-12 rounded-xl border bg-white px-4 py-2 text-base font-semibold transition focus-visible:ring-2 focus-visible:outline-none disabled:opacity-60"
+                          >
+                            {formatClock(slot.localStart.slice(11, 16))}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  ))}
+                  {groups.length > visibleDays ? (
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      onClick={() => setVisibleDays((n) => n + DAYS_PAGE_SIZE)}
+                    >
+                      Ver más días
+                    </Button>
+                  ) : null}
+                </div>
+              ) : null}
+
+              <details className="mt-4">
+                <summary className="text-brand-700 flex min-h-11 w-fit cursor-pointer items-center text-sm font-semibold">
+                  Buscar en otras fechas
+                </summary>
+                <div className="mt-3 grid max-w-md grid-cols-2 gap-3">
+                  <label className="space-y-1.5">
+                    <span className="text-ink text-xs font-medium">Desde</span>
+                    <Input
+                      type="date"
+                      value={fromDate}
+                      min={toDateInput(today)}
+                      onChange={(event) =>
+                        handleFromDateChange(event.target.value)
+                      }
+                    />
+                  </label>
+                  <label className="space-y-1.5">
+                    <span className="text-ink text-xs font-medium">Hasta</span>
+                    <Input
+                      type="date"
+                      value={toDate}
+                      min={fromDate}
+                      onChange={(event) =>
+                        handleToDateChange(event.target.value)
+                      }
+                    />
+                  </label>
+                </div>
+              </details>
+            </>
           ) : null}
 
-          <div className="border-line mt-8 border-t pt-6">
+          <div className="mt-6">
             {user && user.role !== "mentee" ? (
               <Alert tone="info">
-                Las reservas se crean desde una cuenta de mentorada. Tu rol
-                actual es{" "}
-                {user.role === "mentor" ? "mentora" : "administración"}.
+                Solo las cuentas de quienes buscan mentora pueden pedir
+                sesiones.
               </Alert>
             ) : null}
 
             {user?.role === "mentee" && profileStatus === "loading" ? (
               <div className="text-muted flex items-center gap-3 text-sm">
                 <Spinner className="size-4" />
-                <span>Comprobando tu perfil de mentorada…</span>
+                <span>Un momento…</span>
               </div>
             ) : null}
 
@@ -549,33 +607,47 @@ export function MentorDetailView({ mentorId }: { mentorId: string }) {
             profileStatus === "ready" &&
             !menteeProfile ? (
               <Alert tone="info">
-                Antes de reservar necesitas completar tu perfil de mentorada.{" "}
-                <Link
-                  href="/dashboard/profile"
-                  className="font-semibold underline"
-                >
-                  Completar mi perfil
+                Antes de pedir una sesión, responde unas preguntas cortas.{" "}
+                <Link href="/onboarding" className="font-semibold underline">
+                  Responder ahora
                 </Link>
                 .
               </Alert>
             ) : null}
 
-            {canBook ? (
-              <form onSubmit={handleBooking} className="space-y-4">
-                <h3 className="text-ink text-base font-semibold">
-                  Solicitar reserva
-                </h3>
-                <p className="text-muted text-sm">
-                  {selectedSlot
-                    ? `Horario elegido: ${formatDateTime(selectedSlot)}`
-                    : "Elige un horario de la lista para continuar."}
+            {canBook && !choosingSlot && user.emailVerified === false ? (
+              <div className="space-y-4">
+                <p className="text-brand-800 text-base font-semibold">
+                  {formatSessionDate(selectedSlot)}
                 </p>
+                <p className="text-ink text-base leading-7">
+                  Antes de pedirla, confirma tu correo. Te enviamos un mensaje a{" "}
+                  {user.email}: ábrelo, toca el enlace y vuelve aquí.
+                </p>
+                <ConfirmEmailActions />
+              </div>
+            ) : null}
+
+            {canBook && !choosingSlot && user.emailVerified !== false ? (
+              <form onSubmit={handleBooking} className="space-y-4">
+                <div className="bg-brand-50 flex flex-wrap items-center justify-between gap-2 rounded-xl px-4 py-2">
+                  <p className="text-brand-800 text-base font-semibold">
+                    {selectedSlot ? formatSessionDate(selectedSlot) : null}
+                  </p>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => chooseSlot(null)}
+                  >
+                    Cambiar hora
+                  </Button>
+                </div>
 
                 {!selectedOffering.isFree ? (
                   <Alert tone="info">
-                    Esta oferta es de pago. La pasarela de pagos todavía no está
-                    integrada, así que la reserva quedará pendiente de pago
-                    hasta que la mentora la acepte.
+                    Esta sesión es de pago y el pago en línea todavía no está
+                    disponible. Quedará pendiente de pago.
                   </Alert>
                 ) : null}
 
@@ -584,7 +656,7 @@ export function MentorDetailView({ mentorId }: { mentorId: string }) {
                     htmlFor="booking-message"
                     className="text-ink block text-sm font-medium"
                   >
-                    Mensaje para la mentora (opcional)
+                    ¿De qué quieres conversar? (opcional)
                   </label>
                   <textarea
                     id="booking-message"
@@ -595,7 +667,7 @@ export function MentorDetailView({ mentorId }: { mentorId: string }) {
                     className="border-line text-ink placeholder:text-muted/70 focus:border-brand-500 focus:ring-brand-500/10 w-full rounded-xl border bg-white px-3.5 py-2.5 text-sm shadow-sm transition outline-none focus:ring-4"
                     placeholder="Cuéntale qué te gustaría trabajar en la sesión."
                   />
-                  <p id="booking-ideas" className="text-muted text-xs">
+                  <p id="booking-ideas" className="text-muted text-sm">
                     ¿No sabes qué escribir? Toca una idea para agregarla:
                   </p>
                   <div
@@ -614,7 +686,7 @@ export function MentorDetailView({ mentorId }: { mentorId: string }) {
                         onClick={() =>
                           setMessage((current) => withIdea(current, idea))
                         }
-                        className="border-line text-ink hover:border-brand-300 hover:bg-brand-50 focus-visible:ring-brand-500 min-h-11 rounded-xl border bg-white px-3 py-2 text-left text-xs transition focus-visible:ring-2 focus-visible:outline-none disabled:opacity-50"
+                        className="border-line text-ink hover:border-brand-300 hover:bg-brand-50 focus-visible:ring-brand-500 min-h-11 rounded-xl border bg-white px-3 py-2 text-left text-sm transition focus-visible:ring-2 focus-visible:outline-none disabled:opacity-50"
                       >
                         {idea}
                       </button>
@@ -626,37 +698,13 @@ export function MentorDetailView({ mentorId }: { mentorId: string }) {
                   <Alert tone="error">{bookingError}</Alert>
                 ) : null}
 
-                {booking ? (
-                  <Alert tone="success">
-                    <div className="space-y-3">
-                      <p className="font-semibold">
-                        Tu solicitud fue enviada. La mentora debe aceptarla para
-                        confirmar la sesión.
-                      </p>
-                      <p>
-                        {booking.expiresAt
-                          ? `Tiene hasta el ${formatDateTime(booking.expiresAt)} para responder.`
-                          : "Tiene 48 horas para responder."}{" "}
-                        Si no responde a tiempo, la solicitud vence y puedes
-                        reservar otro horario.
-                      </p>
-                      <BookingTimeline status={booking.status} />
-                      <Link
-                        href="/dashboard/bookings"
-                        className="inline-block font-semibold underline"
-                      >
-                        Ir a Mis reservas
-                      </Link>
-                    </div>
-                  </Alert>
-                ) : null}
-
                 <Button
                   type="submit"
+                  size="lg"
+                  className="w-full"
                   loading={submitting}
-                  disabled={!selectedSlot}
                 >
-                  Solicitar reserva
+                  Pedir la sesión
                 </Button>
               </form>
             ) : null}

@@ -1,8 +1,9 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState, type FormEvent } from "react";
 import { Alert } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
+import { Button, buttonClassName } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import { getErrorMessage, isUnauthorized } from "@/lib/api/errors";
@@ -12,6 +13,7 @@ import {
   type AvailabilityRuleInput,
   type Weekday,
 } from "@/lib/api/scheduling";
+import { ScheduleTabs } from "@/components/dashboard/schedule-tabs";
 import { MinNoticeCard } from "@/components/dashboard/min-notice-card";
 import { useAuth } from "@/lib/auth/auth-context";
 
@@ -43,12 +45,17 @@ function browserTimezone(): string {
   }
 }
 
+/** "America/Lima" -> "Lima" */
+function timezoneCity(timezone: string): string {
+  return timezone.split("/").at(-1)?.replaceAll("_", " ") || timezone;
+}
+
 function newRule(timezone: string): DraftRule {
   return {
     key: crypto.randomUUID(),
     weekday: 1,
-    startTime: "09:00",
-    endTime: "12:00",
+    startTime: "19:00",
+    endTime: "21:00",
     timezone,
   };
 }
@@ -131,20 +138,6 @@ export function AvailabilityView() {
     setNotice(null);
   }
 
-  function applySuggestedSchedule() {
-    setRules(
-      ([1, 2, 3, 4, 5] as Weekday[]).map((weekday) => ({
-        key: crypto.randomUUID(),
-        weekday,
-        startTime: "18:00",
-        endTime: "21:00",
-        timezone,
-      })),
-    );
-    setNotice(null);
-    setFormError(null);
-  }
-
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setSaving(true);
@@ -175,7 +168,7 @@ export function AvailabilityView() {
           validTo: rule.validTo,
         })),
       );
-      setNotice("Disponibilidad guardada.");
+      setNotice("Cambios guardados. Ya se ven en tu perfil.");
     } catch (caught: unknown) {
       if (isUnauthorized(caught)) {
         void refresh();
@@ -189,18 +182,10 @@ export function AvailabilityView() {
 
   return (
     <div className="mx-auto w-full max-w-4xl px-5 py-10 sm:px-8">
-      <header className="max-w-2xl">
-        <p className="text-brand-700 text-xs font-semibold tracking-[0.18em] uppercase">
-          Mentora
-        </p>
-        <h1 className="text-ink mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">
-          Mi disponibilidad
-        </h1>
-        <p className="text-muted mt-3 text-sm leading-6">
-          Define tus franjas semanales. Los horarios se generan con tu zona
-          horaria y la duración de cada oferta.
-        </p>
-      </header>
+      <h1 className="text-ink text-3xl font-semibold tracking-tight">
+        Mis horarios
+      </h1>
+      <ScheduleTabs current="hours" />
 
       {status === "loading" ? (
         <div className="text-muted mt-8 flex items-center gap-3 text-sm">
@@ -214,8 +199,6 @@ export function AvailabilityView() {
           {error ?? "No pudimos cargar tu disponibilidad."}
         </Alert>
       ) : null}
-
-      {status === "ready" ? <MinNoticeCard /> : null}
 
       {status === "ready" ? (
         <form onSubmit={handleSubmit} className="mt-8 space-y-5">
@@ -242,7 +225,7 @@ export function AvailabilityView() {
             ) : (
               <div className="flex flex-wrap items-center gap-3">
                 <p className="text-ink text-sm">
-                  Tu zona horaria: <strong>{timezone}</strong>
+                  Horas de: <strong>{timezoneCity(timezone)}</strong>
                 </p>
                 <Button
                   type="button"
@@ -259,21 +242,18 @@ export function AvailabilityView() {
 
           <div className="space-y-3">
             {rules.length === 0 ? (
-              <p className="border-line text-muted rounded-2xl border border-dashed px-5 py-8 text-sm">
-                No tienes franjas configuradas. Agrega la primera para que las
-                mentoradas puedan reservar.
-              </p>
-            ) : null}
-
-            {rules.length === 0 ? (
-              <Button
-                type="button"
-                variant="secondary"
-                className="min-h-11"
-                onClick={applySuggestedSchedule}
-              >
-                Usar horario sugerido (lun a vie, 18:00 a 21:00)
-              </Button>
+              <div className="border-line rounded-2xl border border-dashed px-5 py-6">
+                <p className="text-muted text-base">
+                  Aún no elegiste tus horarios, así que nadie puede pedirte una
+                  sesión.
+                </p>
+                <Link
+                  href="/onboarding/schedule"
+                  className={buttonClassName({ className: "mt-4" })}
+                >
+                  Elegir mis horarios
+                </Link>
+              </div>
             ) : null}
 
             {rules.map((rule, index) => (
@@ -347,7 +327,7 @@ export function AvailabilityView() {
                   variant="ghost"
                   size="sm"
                   className="min-h-11"
-                  aria-label={`Eliminar franja ${index + 1}`}
+                  aria-label={`Eliminar horario ${index + 1}`}
                   onClick={() => removeRule(rule.key)}
                 >
                   Eliminar
@@ -356,6 +336,9 @@ export function AvailabilityView() {
             ))}
           </div>
 
+          {notice ? <Alert tone="success">{notice}</Alert> : null}
+          {formError ? <Alert tone="error">{formError}</Alert> : null}
+
           <div className="flex flex-wrap gap-2">
             <Button
               type="button"
@@ -363,17 +346,16 @@ export function AvailabilityView() {
               className="min-h-11"
               onClick={addRule}
             >
-              Agregar franja
+              Agregar otro horario
             </Button>
             <Button type="submit" loading={saving}>
-              Guardar disponibilidad
+              Guardar cambios
             </Button>
           </div>
-
-          {notice ? <Alert tone="success">{notice}</Alert> : null}
-          {formError ? <Alert tone="error">{formError}</Alert> : null}
         </form>
       ) : null}
+
+      {status === "ready" ? <MinNoticeCard /> : null}
     </div>
   );
 }

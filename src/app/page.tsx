@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { PublicFooter } from "@/components/layout/public-footer";
+import { SignedInRedirect } from "@/components/auth/signed-in-redirect";
 import { PublicHeader } from "@/components/layout/public-header";
 import { CtaBand } from "@/components/marketing/cta-band";
 import { FaqList } from "@/components/marketing/faq-list";
@@ -76,6 +77,7 @@ export default function HomePage() {
   return (
     <div className="min-h-dvh overflow-x-clip">
       <JsonLd data={homeStructuredData()} />
+      <SignedInRedirect />
       <PublicHeader />
 
       <main id="contenido">
@@ -103,12 +105,13 @@ export default function HomePage() {
               </h1>
               <p className="text-muted mt-6 max-w-xl text-base leading-7 sm:text-lg">
                 Conversa 1 a 1 por videollamada con profesionales de ciencia,
-                tecnología, ingeniería, arte y matemáticas. Para escolares,
-                universitarias y mujeres que quieren dar el salto a STEAM.
+                tecnología, ingeniería, arte y matemáticas (eso significa
+                STEAM). Para escolares, universitarias y mujeres que quieren
+                cambiar de rumbo.
               </p>
               <div className="mt-8 flex flex-col gap-3 sm:flex-row">
                 <Link
-                  href="/register"
+                  href="/register?role=mentee"
                   className={buttonClassName({ size: "lg" })}
                 >
                   Encuentra tu mentora

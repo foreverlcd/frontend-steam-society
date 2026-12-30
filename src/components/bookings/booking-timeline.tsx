@@ -1,5 +1,5 @@
 import { cn } from "@/lib/cn";
-import { formatDateTime } from "@/lib/catalog/format";
+import { formatSessionDate } from "@/lib/catalog/format";
 import { bookingTimeline, type TimelineStepState } from "@/lib/bookings/status";
 import type { BookingStatus } from "@/lib/api/bookings";
 
@@ -63,7 +63,8 @@ export function BookingTimeline({
             step.state === "current" &&
             expiresAt ? (
               <span className="text-muted block text-xs font-normal">
-                Tiene hasta el {formatDateTime(expiresAt)} para responder.
+                Tiene hasta el {formatSessionDate(expiresAt).toLowerCase()} para
+                responder. Si no responde, puedes pedir otro horario.
               </span>
             ) : null}
           </span>

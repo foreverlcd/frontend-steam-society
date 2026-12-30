@@ -1,8 +1,5 @@
 import type { Booking, BookingStatus } from "@/lib/api/bookings";
 
-/** Hours a mentor has to answer a request (backend rule R-06). */
-export const RESPONSE_WINDOW_HOURS = 48;
-
 const STATUS_LABELS: Record<BookingStatus, string> = {
   requested: "Solicitud enviada",
   awaiting_payment: "Pendiente de pago",
@@ -39,9 +36,9 @@ export interface TimelineStep {
 
 const STEP_LABELS: Record<TimelineStepKey, string> = {
   sent: "Solicitud enviada",
-  response: `La mentora responde (hasta ${RESPONSE_WINDOW_HOURS} h)`,
-  confirmed: "Reserva confirmada",
-  session: "Sesión",
+  response: "La mentora responde",
+  confirmed: "Sesión confirmada",
+  session: "Conversan por videollamada",
 };
 
 const STEP_ORDER: TimelineStepKey[] = [

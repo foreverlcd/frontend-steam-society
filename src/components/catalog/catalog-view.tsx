@@ -5,11 +5,7 @@ import Link from "next/link";
 import { Alert } from "@/components/ui/alert";
 import { Button, buttonClassName } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import {
-  getRecommendations,
-  listMentors,
-  type CatalogMentor,
-} from "@/lib/api/catalog";
+import { listMentors, type CatalogMentor } from "@/lib/api/catalog";
 import { getErrorMessage, isUnauthorized } from "@/lib/api/errors";
 import { getPaymentsConfig } from "@/lib/api/payments";
 import { getOnboarding, type OnboardingData } from "@/lib/api/onboarding";
@@ -17,6 +13,7 @@ import { useAuth } from "@/lib/auth/auth-context";
 import {
   COUNTRY_OPTIONS,
   areaToneIndex,
+  countryName,
   formatPrice,
   initials,
   mentorDisplayName,
@@ -75,9 +72,6 @@ export function CatalogView() {
   const [options, setOptions] = useState<OnboardingData["options"] | null>(
     null,
   );
-  const [recommendationCount, setRecommendationCount] = useState<number | null>(
-    null,
-  );
 
   useEffect(() => {
     const controller = new AbortController();
@@ -123,16 +117,6 @@ export function CatalogView() {
         }
       })
       .catch(() => undefined);
-
-    if (user.role === "mentee") {
-      void getRecommendations(3, controller.signal)
-        .then((data) => {
-          if (!controller.signal.aborted) {
-            setRecommendationCount(data.items.length);
-          }
-        })
-        .catch(() => undefined);
-    }
 
     return () => controller.abort();
   }, [user]);
@@ -231,21 +215,12 @@ export function CatalogView() {
   return (
     <div className="mx-auto w-full max-w-6xl px-5 py-10 sm:px-8">
       <header className="max-w-3xl">
-        <p className="text-brand-700 text-xs font-semibold tracking-[0.18em] uppercase">
-          Catálogo
-        </p>
         <h1 className="text-ink mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">
           Encuentra a tu mentora
         </h1>
         <p className="text-muted mt-3 text-sm leading-6">
-          Explora mentoras aprobadas por Steam Society, filtra por área, idioma
-          o país y abre su perfil para ver horarios.
+          Abre una para conocerla y ver sus horarios.
         </p>
-        {recommendationCount !== null && recommendationCount > 0 ? (
-          <p className="text-brand-700 mt-3 text-sm font-medium">
-            Tenemos {recommendationCount} recomendaciones para ti en tu panel.
-          </p>
-        ) : null}
       </header>
 
       <form
@@ -292,77 +267,82 @@ export function CatalogView() {
           </div>
         ) : null}
 
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {options ? (
+        <details>
+          <summary className="text-brand-700 focus-visible:ring-brand-500 flex min-h-11 w-fit cursor-pointer items-center rounded-lg text-sm font-semibold focus-visible:ring-2 focus-visible:outline-none">
+            Más filtros
+          </summary>
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {options ? (
+              <label className="space-y-1.5">
+                <span className="text-ink text-sm font-medium">Idioma</span>
+                <select
+                  value={filters.language}
+                  onChange={(event) =>
+                    applyFilters({ ...filters, language: event.target.value })
+                  }
+                  className={SELECT_CLASS}
+                >
+                  <option value="">Todos</option>
+                  {options.languages.map((language) => (
+                    <option key={language.code} value={language.code}>
+                      {language.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ) : null}
+
             <label className="space-y-1.5">
-              <span className="text-ink text-sm font-medium">Idioma</span>
+              <span className="text-ink text-sm font-medium">País</span>
               <select
-                value={filters.language}
+                value={filters.country}
                 onChange={(event) =>
-                  applyFilters({ ...filters, language: event.target.value })
+                  applyFilters({ ...filters, country: event.target.value })
                 }
                 className={SELECT_CLASS}
               >
                 <option value="">Todos</option>
-                {options.languages.map((language) => (
-                  <option key={language.code} value={language.code}>
-                    {language.name}
+                {COUNTRY_OPTIONS.map((country) => (
+                  <option key={country.value} value={country.value}>
+                    {country.label}
                   </option>
                 ))}
               </select>
             </label>
-          ) : null}
 
-          <label className="space-y-1.5">
-            <span className="text-ink text-sm font-medium">País</span>
-            <select
-              value={filters.country}
-              onChange={(event) =>
-                applyFilters({ ...filters, country: event.target.value })
-              }
-              className={SELECT_CLASS}
-            >
-              <option value="">Todos</option>
-              {COUNTRY_OPTIONS.map((country) => (
-                <option key={country.value} value={country.value}>
-                  {country.label}
-                </option>
-              ))}
-            </select>
-          </label>
+            {showPrices ? (
+              <>
+                <label className="space-y-1.5">
+                  <span className="text-ink text-sm font-medium">
+                    Precio máximo (S/)
+                  </span>
+                  <Input
+                    type="number"
+                    min={0}
+                    step="0.01"
+                    value={filters.maxPrice}
+                    onChange={(event) =>
+                      applyFilters({ ...filters, maxPrice: event.target.value })
+                    }
+                    placeholder="Sin límite"
+                  />
+                </label>
 
-          {showPrices ? (
-            <>
-              <label className="space-y-1.5">
-                <span className="text-ink text-sm font-medium">
-                  Precio máximo (S/)
-                </span>
-                <Input
-                  type="number"
-                  min={0}
-                  step="0.01"
-                  value={filters.maxPrice}
-                  onChange={(event) =>
-                    applyFilters({ ...filters, maxPrice: event.target.value })
-                  }
-                  placeholder="Sin límite"
-                />
-              </label>
-
-              <label className="flex min-h-11 items-center gap-2 text-sm sm:pt-6">
-                <input
-                  type="checkbox"
-                  checked={filters.isFree}
-                  onChange={(event) =>
-                    applyFilters({ ...filters, isFree: event.target.checked })
-                  }
-                  className="text-brand-600 focus:ring-brand-500 size-4 rounded border"
-                />
-                <span className="text-ink font-medium">Solo gratuitas</span>
-              </label>
-            </>
-          ) : null}
-        </div>
+                <label className="flex min-h-11 items-center gap-2 text-sm sm:pt-6">
+                  <input
+                    type="checkbox"
+                    checked={filters.isFree}
+                    onChange={(event) =>
+                      applyFilters({ ...filters, isFree: event.target.checked })
+                    }
+                    className="text-brand-600 focus:ring-brand-500 size-4 rounded border"
+                  />
+                  <span className="text-ink font-medium">Solo gratuitas</span>
+                </label>
+              </>
+            ) : null}
+          </div>
+        </details>
 
         {hasActiveFilters ? (
           <Button
@@ -378,7 +358,7 @@ export function CatalogView() {
 
       {status === "error" ? (
         <Alert tone="error" className="mt-6">
-          {error ?? "No pudimos cargar el catálogo."}
+          {error ?? "No pudimos cargar las mentoras."}
         </Alert>
       ) : null}
 
@@ -391,28 +371,25 @@ export function CatalogView() {
           <p className="text-ink text-base font-semibold">
             No encontramos mentoras con esos filtros.
           </p>
-          <p className="mt-2">
-            Prueba con otra búsqueda o limpia los filtros. También puedes
-            revisar tus recomendaciones si ya completaste tus intereses.
-          </p>
+          <p className="mt-2">Prueba con otra búsqueda o limpia los filtros.</p>
         </div>
       ) : null}
 
-      <div className="mt-8 grid gap-4 md:grid-cols-2">
+      <div className="mt-8 grid grid-cols-1 gap-4 md:grid-cols-2">
         {items.map((mentor) => {
           const name = mentorDisplayName(mentor);
           const shownAreas = mentor.areas
             .filter((area) => area.parentId === null)
             .concat(mentor.areas.filter((area) => area.parentId !== null))
             .slice(0, MAX_AREA_CHIPS);
-          const place = [mentor.city, mentor.country]
+          const place = [mentor.city, countryName(mentor.country)]
             .filter(Boolean)
             .join(", ");
 
           return (
             <article
               key={mentor.userId}
-              className="border-line flex flex-col rounded-3xl border bg-white p-5 shadow-sm"
+              className="border-line flex min-w-0 flex-col rounded-3xl border bg-white p-5 shadow-sm"
             >
               <div className="flex items-center gap-3">
                 <span
@@ -476,9 +453,7 @@ export function CatalogView() {
               <Link
                 href={`/mentors/${mentor.userId}`}
                 className={buttonClassName({
-                  variant: "secondary",
-                  size: "sm",
-                  className: "mt-5 min-h-11 w-full sm:w-fit",
+                  className: "mt-5 w-full",
                 })}
               >
                 Ver perfil y horarios

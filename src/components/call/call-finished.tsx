@@ -48,7 +48,7 @@ export function CallFinished({
           href="/dashboard/bookings"
           className={buttonClassName({ variant: "secondary" })}
         >
-          Ir a mis reservas
+          Ir a mis sesiones
         </Link>
       </div>
 

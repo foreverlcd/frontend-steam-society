@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
+import { ScheduleTabs } from "@/components/dashboard/schedule-tabs";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -139,10 +140,10 @@ export function OfferingsView() {
     try {
       if (editing) {
         await updateOffering(editing.id, payload);
-        setNotice("Oferta actualizada.");
+        setNotice("Charla actualizada.");
       } else {
         await createOffering(payload);
-        setNotice("Oferta creada.");
+        setNotice("Charla creada.");
       }
 
       resetForm();
@@ -161,7 +162,7 @@ export function OfferingsView() {
   async function handleArchive(offering: Offering) {
     if (
       typeof window !== "undefined" &&
-      !window.confirm(`¿Archivar la oferta "${offering.title}"?`)
+      !window.confirm(`¿Dejar de mostrar "${offering.title}"?`)
     ) {
       return;
     }
@@ -171,7 +172,7 @@ export function OfferingsView() {
 
     try {
       await archiveOffering(offering.id);
-      setNotice("Oferta archivada.");
+      setNotice("La charla ya no se muestra.");
       await reload();
     } catch (caught: unknown) {
       if (isUnauthorized(caught)) {
@@ -186,18 +187,13 @@ export function OfferingsView() {
 
   return (
     <div className="mx-auto w-full max-w-5xl px-5 py-10 sm:px-8">
-      <header className="max-w-2xl">
-        <p className="text-brand-700 text-xs font-semibold tracking-[0.18em] uppercase">
-          Mentora
-        </p>
-        <h1 className="text-ink mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">
-          Mis ofertas
-        </h1>
-        <p className="text-muted mt-3 text-sm leading-6">
-          Define las sesiones que ofreces. Las ofertas activas aparecen en tu
-          perfil público del catálogo.
-        </p>
-      </header>
+      <h1 className="text-ink text-3xl font-semibold tracking-tight">
+        Mis horarios
+      </h1>
+      <ScheduleTabs current="sessions" />
+      <p className="text-muted mt-4 text-base leading-7">
+        Es lo que las chicas ven y eligen en tu perfil. Con una basta.
+      </p>
 
       {notice ? (
         <Alert tone="success" className="mt-6">
@@ -214,7 +210,7 @@ export function OfferingsView() {
       <div className="mt-8 grid gap-6 lg:grid-cols-[1fr_1.2fr]">
         <section className="border-line h-fit rounded-3xl border bg-white p-6 shadow-sm">
           <h2 className="text-ink text-lg font-semibold">
-            {editing ? "Editar oferta" : "Nueva oferta"}
+            {editing ? "Editar charla" : "Nueva charla"}
           </h2>
 
           <form onSubmit={handleSubmit} className="mt-4 space-y-4">
@@ -236,7 +232,7 @@ export function OfferingsView() {
                     title: event.target.value,
                   }))
                 }
-                placeholder="Mentoría 1:1 en ingeniería de software"
+                placeholder="Conversemos sobre tu carrera"
               />
             </div>
 
@@ -354,7 +350,7 @@ export function OfferingsView() {
 
             <div className="flex flex-wrap gap-2">
               <Button type="submit" loading={saving}>
-                {editing ? "Guardar cambios" : "Crear oferta"}
+                {editing ? "Guardar cambios" : "Crear charla"}
               </Button>
               {editing ? (
                 <Button type="button" variant="secondary" onClick={resetForm}>
@@ -366,25 +362,24 @@ export function OfferingsView() {
         </section>
 
         <section>
-          <h2 className="text-ink text-lg font-semibold">Tus ofertas</h2>
+          <h2 className="text-ink text-lg font-semibold">Tus charlas</h2>
 
           {status === "loading" ? (
             <div className="text-muted mt-4 flex items-center gap-3 text-sm">
               <Spinner className="size-4" />
-              <span>Cargando ofertas…</span>
+              <span>Cargando charlas…</span>
             </div>
           ) : null}
 
           {status === "error" ? (
             <Alert tone="error" className="mt-4">
-              {error ?? "No pudimos cargar tus ofertas."}
+              {error ?? "No pudimos cargar tus charlas."}
             </Alert>
           ) : null}
 
           {status === "ready" && items.length === 0 ? (
             <p className="border-line text-muted mt-4 rounded-2xl border border-dashed px-5 py-8 text-sm">
-              Aún no tienes ofertas. Crea la primera para aparecer en el
-              catálogo.
+              Aún no tienes charlas. Crea la primera para que puedan elegirte.
             </p>
           ) : null}
 
@@ -404,7 +399,7 @@ export function OfferingsView() {
                     </p>
                   </div>
                   <Badge tone={offering.active ? "success" : "neutral"}>
-                    {offering.active ? "Activa" : "Archivada"}
+                    {offering.active ? "Visible" : "Oculta"}
                   </Badge>
                 </div>
 
@@ -430,7 +425,7 @@ export function OfferingsView() {
                       loading={busyId === offering.id}
                       onClick={() => void handleArchive(offering)}
                     >
-                      Archivar
+                      Dejar de mostrar
                     </Button>
                   </div>
                 ) : null}

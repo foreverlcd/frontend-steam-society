@@ -1,4 +1,4 @@
-import type { InputHTMLAttributes } from "react";
+import type { InputHTMLAttributes, ReactNode } from "react";
 import { Input } from "./input";
 
 interface TextFieldProps extends Omit<
@@ -6,7 +6,7 @@ interface TextFieldProps extends Omit<
   "id"
 > {
   id: string;
-  label: string;
+  label: ReactNode;
   hint?: string;
   error?: string;
 }

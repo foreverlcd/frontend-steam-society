@@ -1,12 +1,16 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Alert } from "@/components/ui/alert";
-import { Badge, type BadgeTone } from "@/components/ui/badge";
-import { Button, buttonClassName } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { useEffect, useState } from "react";
+import {
+  BookingCard,
+  counterpartName,
+  type BookingAction,
+} from "@/components/dashboard/booking-card";
 import { ReportDialog } from "@/components/safety/report-dialog";
+import { Alert } from "@/components/ui/alert";
+import { Button, buttonClassName } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Spinner } from "@/components/ui/spinner";
 import {
   acceptBooking,
@@ -16,41 +20,63 @@ import {
   listBookings,
   noShowBooking,
   type Booking,
-  type BookingStatus,
 } from "@/lib/api/bookings";
 import { getErrorMessage, isUnauthorized } from "@/lib/api/errors";
 import { getPaymentsConfig, startCheckout } from "@/lib/api/payments";
 import { useAuth } from "@/lib/auth/auth-context";
-import { formatDateTime } from "@/lib/catalog/format";
-import { bookingStatusLabel } from "@/lib/bookings/status";
-import { BookingTimeline } from "@/components/bookings/booking-timeline";
+import { groupBookings, type BookingGroup } from "@/lib/bookings/groups";
+import { cn } from "@/lib/cn";
 
 type LoadStatus = "loading" | "ready" | "error";
+type AskedAction = "decline" | "cancel" | "no-show";
 
-const FILTERS: Array<{ value: BookingStatus | ""; label: string }> = [
-  { value: "", label: "Todas" },
-  { value: "requested", label: "Solicitadas" },
-  { value: "awaiting_payment", label: "Por pagar" },
-  { value: "confirmed", label: "Confirmadas" },
-  { value: "completed", label: "Completadas" },
-  { value: "cancelled", label: "Canceladas" },
-];
+const TICK_MS = 30_000;
+// The API filters by one status only, so load everything and sort it here.
+const PAGE_SIZE = 50;
+const MAX_PAGES = 5;
 
-function statusTone(status: BookingStatus): BadgeTone {
-  if (status === "confirmed" || status === "completed") {
-    return "success";
+const TABS: Record<
+  "mentee" | "mentor",
+  Array<{ key: BookingGroup; label: string }>
+> = {
+  mentee: [
+    { key: "upcoming", label: "Próximas" },
+    { key: "past", label: "Pasadas" },
+  ],
+  mentor: [
+    { key: "pending", label: "Por responder" },
+    { key: "upcoming", label: "Próximas" },
+    { key: "past", label: "Pasadas" },
+  ],
+};
+
+const QUESTIONS: Record<
+  AskedAction,
+  {
+    title: string;
+    description?: string;
+    confirmLabel: string;
+    reasonLabel?: string;
   }
-
-  if (status === "requested" || status === "awaiting_payment") {
-    return "brand";
-  }
-
-  if (status === "declined" || status === "cancelled" || status === "expired") {
-    return "danger";
-  }
-
-  return "neutral";
-}
+> = {
+  decline: {
+    title: "¿No puedes en ese horario?",
+    description: "Le avisaremos que no podrás atenderla esta vez.",
+    confirmLabel: "Sí, rechazar",
+    reasonLabel: "¿Quieres explicarle por qué? (opcional)",
+  },
+  cancel: {
+    title: "¿Cancelar esta sesión?",
+    description: "Le avisaremos a la otra persona. No se puede deshacer.",
+    confirmLabel: "Sí, cancelar",
+    reasonLabel: "¿Quieres explicar por qué? (opcional)",
+  },
+  "no-show": {
+    title: "¿La otra persona no se conectó?",
+    description: "Quedará registrado que no asistió.",
+    confirmLabel: "Sí, no vino",
+  },
+};
 
 function paymentResult(): string | null {
   if (typeof window === "undefined") {
@@ -68,20 +94,28 @@ function isHttpsUrl(value: string): boolean {
   }
 }
 
-function formatPrice(booking: Booking): string {
-  return new Intl.NumberFormat("es-PE", {
-    style: "currency",
-    currency: booking.currency,
-  }).format(booking.priceMinor / 100);
-}
+async function loadPages(
+  cursor: string | undefined,
+  signal?: AbortSignal,
+): Promise<{ items: Booking[]; nextCursor: string | null }> {
+  const items: Booking[] = [];
+  let next = cursor;
 
-function counterpartName(booking: Booking, role: "mentee" | "mentor"): string {
-  const participant = role === "mentee" ? booking.mentor : booking.mentee;
+  for (let page = 0; page < MAX_PAGES; page += 1) {
+    const response = await listBookings(
+      { limit: PAGE_SIZE, cursor: next },
+      signal,
+    );
+    items.push(...response.items);
 
-  return (
-    [participant.firstName, participant.lastName].filter(Boolean).join(" ") ||
-    (role === "mentee" ? "Tu mentora" : "Tu mentorada")
-  );
+    if (!response.nextCursor) {
+      return { items, nextCursor: null };
+    }
+
+    next = response.nextCursor;
+  }
+
+  return { items, nextCursor: next ?? null };
 }
 
 export function BookingsView() {
@@ -89,7 +123,7 @@ export function BookingsView() {
   const role = user?.role === "mentor" ? "mentor" : "mentee";
   const [items, setItems] = useState<Booking[]>([]);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
-  const [filter, setFilter] = useState<BookingStatus | "">("");
+  const [chosenTab, setChosenTab] = useState<BookingGroup | null>(null);
   const [status, setStatus] = useState<LoadStatus>("loading");
   // Returning from a checkout: `?payment=paid|failed`. BookingsView only
   // renders client-side (behind RequireAuth), so reading the URL is safe.
@@ -100,16 +134,35 @@ export function BookingsView() {
   );
   const [notice, setNotice] = useState<string | null>(() =>
     paymentResult() === "paid"
-      ? "Pago recibido. Tu reserva quedará confirmada en un momento."
+      ? "Pago recibido. Tu sesión quedará confirmada en un momento."
       : null,
   );
   const [busyId, setBusyId] = useState<string | null>(null);
-  const [meetingUrls, setMeetingUrls] = useState<Record<string, string>>({});
+  const [asking, setAsking] = useState<{
+    booking: Booking;
+    action: AskedAction;
+  } | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
   const [reporting, setReporting] = useState<Booking | null>(null);
   // null while the payments config is loading.
   const [paymentsEnabled, setPaymentsEnabled] = useState<boolean | null>(null);
+  const [now, setNow] = useState(() => Date.now());
+
+  useEffect(() => {
+    const update = () => setNow(Date.now());
+    const timer = setInterval(update, TICK_MS);
+    // It may have been hidden for a while.
+    queueMicrotask(update);
+
+    return () => {
+      clearInterval(timer);
+      // Next keeps this page alive after leaving it: drop old messages.
+      setNotice(null);
+      setError(null);
+      setChosenTab(null);
+    };
+  }, []);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -133,10 +186,7 @@ export function BookingsView() {
   useEffect(() => {
     const controller = new AbortController();
 
-    void listBookings(
-      { ...(filter ? { status: filter } : {}), limit: 20 },
-      controller.signal,
-    )
+    void loadPages(undefined, controller.signal)
       .then((response) => {
         if (controller.signal.aborted) {
           return;
@@ -161,14 +211,13 @@ export function BookingsView() {
       });
 
     return () => controller.abort();
-  }, [filter, refresh, reloadKey]);
+  }, [refresh, reloadKey]);
 
-  function handleFilterChange(next: BookingStatus | "") {
-    setFilter(next);
-    setStatus("loading");
-    setError(null);
-    setNotice(null);
-  }
+  const groups = groupBookings(items, role);
+  const tab =
+    chosenTab ??
+    (role === "mentor" && groups.pending.length > 0 ? "pending" : "upcoming");
+  const shown = groups[tab];
 
   function handleRetry() {
     setStatus("loading");
@@ -185,11 +234,7 @@ export function BookingsView() {
     setError(null);
 
     try {
-      const response = await listBookings({
-        ...(filter ? { status: filter } : {}),
-        cursor: nextCursor,
-        limit: 20,
-      });
+      const response = await loadPages(nextCursor);
 
       setItems((current) => [...current, ...response.items]);
       setNextCursor(response.nextCursor);
@@ -201,6 +246,37 @@ export function BookingsView() {
       }
     } finally {
       setLoadingMore(false);
+    }
+  }
+
+  /** Runs an action, shows its result and keeps the list up to date. */
+  async function run(
+    booking: Booking,
+    action: () => Promise<Booking>,
+    message: (updated: Booking) => string,
+  ) {
+    setBusyId(booking.id);
+    setError(null);
+    setNotice(null);
+
+    try {
+      const updated = await action();
+      setItems((current) =>
+        current.map((item) => (item.id === updated.id ? updated : item)),
+      );
+      setNotice(message(updated));
+      // The answered request leaves its tab: say so instead of losing it.
+      setChosenTab(tab);
+    } catch (caught: unknown) {
+      if (isUnauthorized(caught)) {
+        void refresh();
+      }
+
+      setError(getErrorMessage(caught));
+    } finally {
+      setBusyId(null);
+      setAsking(null);
+      window.scrollTo?.({ top: 0, behavior: "smooth" });
     }
   }
 
@@ -230,156 +306,99 @@ export function BookingsView() {
     }
   }
 
-  async function handleAction(
+  function handleAction(
     booking: Booking,
-    action: "accept" | "decline" | "cancel" | "complete" | "no-show",
+    action: BookingAction,
+    meetingUrl?: string,
   ) {
-    if (
-      (action === "decline" || action === "cancel") &&
-      typeof window !== "undefined"
-    ) {
-      const label =
-        action === "decline"
-          ? "Motivo del rechazo (opcional):"
-          : "Motivo de la cancelación (opcional):";
-      const reason = window.prompt(label, "");
-
-      if (reason === null) {
+    switch (action) {
+      case "pay":
+        void handlePay(booking);
         return;
-      }
-
-      const confirmed = window.confirm(
-        action === "decline"
-          ? "¿Rechazar esta solicitud?"
-          : "¿Cancelar esta reserva?",
-      );
-
-      if (!confirmed) {
-        return;
-      }
-
-      setBusyId(booking.id);
-      setError(null);
-      setNotice(null);
-
-      try {
-        const updated =
-          action === "decline"
-            ? await declineBooking(booking.id, reason?.trim() || undefined)
-            : await cancelBooking(booking.id, reason?.trim() || undefined);
-        replaceBooking(updated);
-        setNotice(
-          action === "decline" ? "Solicitud rechazada." : "Reserva cancelada.",
-        );
-      } catch (caught: unknown) {
-        if (isUnauthorized(caught)) {
-          void refresh();
+      case "accept":
+        if (meetingUrl && !isHttpsUrl(meetingUrl)) {
+          setNotice(null);
+          setError("El enlace de respaldo debe empezar con https://");
+          window.scrollTo?.({ top: 0, behavior: "smooth" });
+          return;
         }
-
-        setError(getErrorMessage(caught));
-      } finally {
-        setBusyId(null);
-      }
-
-      return;
-    }
-
-    const meetingUrl = meetingUrls[booking.id]?.trim();
-
-    if (action === "accept" && meetingUrl && !isHttpsUrl(meetingUrl)) {
-      setNotice(null);
-      setError("El enlace de la sesión debe empezar con https://");
-      return;
-    }
-
-    if (
-      action === "no-show" &&
-      typeof window !== "undefined" &&
-      !window.confirm(
-        role === "mentor"
-          ? "¿Confirmas que la mentorada no asistió?"
-          : "¿Confirmas que la mentora no asistió?",
-      )
-    ) {
-      return;
-    }
-
-    setBusyId(booking.id);
-    setError(null);
-    setNotice(null);
-
-    try {
-      const updated =
-        action === "accept"
-          ? await acceptBooking(booking.id, meetingUrl)
-          : action === "complete"
-            ? await completeBooking(booking.id)
-            : await noShowBooking(booking.id);
-
-      replaceBooking(updated);
-      setNotice(
-        action === "accept"
-          ? updated.status === "awaiting_payment"
-            ? "Reserva aceptada. Queda pendiente del pago de la mentorada."
-            : "Reserva aceptada."
-          : action === "complete"
-            ? "Reserva completada."
-            : "Reserva marcada como no asistida.",
-      );
-    } catch (caught: unknown) {
-      if (isUnauthorized(caught)) {
-        void refresh();
-      }
-
-      setError(getErrorMessage(caught));
-    } finally {
-      setBusyId(null);
+        void run(
+          booking,
+          () => acceptBooking(booking.id, meetingUrl || undefined),
+          (updated) =>
+            updated.status === "awaiting_payment"
+              ? "Aceptaste la sesión. Falta que se acredite el pago."
+              : "¡Sesión confirmada! La encuentras en Próximas.",
+        );
+        return;
+      case "complete":
+        void run(
+          booking,
+          () => completeBooking(booking.id),
+          () => "¡Gracias! La sesión quedó como realizada.",
+        );
+        return;
+      default:
+        setAsking({ booking, action });
     }
   }
 
-  function replaceBooking(updated: Booking) {
-    setItems((current) =>
-      current.map((item) => (item.id === updated.id ? updated : item)),
-    );
+  function handleConfirmed(reason: string) {
+    if (!asking) return;
+    const { booking, action } = asking;
+
+    if (action === "decline") {
+      void run(
+        booking,
+        () => declineBooking(booking.id, reason || undefined),
+        () => "Listo, rechazaste la solicitud.",
+      );
+    } else if (action === "cancel") {
+      void run(
+        booking,
+        () => cancelBooking(booking.id, reason || undefined),
+        () => "Listo, se canceló.",
+      );
+    } else {
+      void run(
+        booking,
+        () => noShowBooking(booking.id),
+        () => "Listo, quedó registrado que no asistió.",
+      );
+    }
   }
 
   return (
-    <div className="mx-auto w-full max-w-5xl px-5 py-10 sm:px-8">
-      <header className="max-w-2xl">
-        <p className="text-brand-700 text-xs font-semibold tracking-[0.18em] uppercase">
-          {role === "mentor" ? "Mentora" : "Mentorada"}
-        </p>
-        <h1 className="text-ink mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">
-          {role === "mentor" ? "Solicitudes y sesiones" : "Mis reservas"}
-        </h1>
-        <p className="text-muted mt-3 text-sm leading-6">
-          {role === "mentor"
-            ? "Acepta solicitudes, comparte el enlace de la sesión y marca el resultado."
-            : "Revisa el estado de tus solicitudes y cancela cuando lo necesites."}
-        </p>
-      </header>
+    <div className="mx-auto w-full max-w-3xl px-5 py-8 sm:px-8">
+      <h1 className="text-ink text-3xl font-semibold tracking-tight">
+        Mis sesiones
+      </h1>
 
-      {paymentsEnabled !== null ? (
-        <div className="mt-6 flex flex-wrap gap-2">
-          {FILTERS.filter(
-            (option) => paymentsEnabled || option.value !== "awaiting_payment",
-          ).map((option) => (
-            <button
-              key={option.value || "all"}
-              type="button"
-              onClick={() => handleFilterChange(option.value)}
-              aria-pressed={filter === option.value}
-              className={
-                filter === option.value
-                  ? "bg-ink rounded-full px-3 py-1.5 text-xs font-semibold text-white"
-                  : "border-line text-muted hover:bg-brand-50 rounded-full border bg-white px-3 py-1.5 text-xs font-semibold transition"
-              }
-            >
-              {option.label}
-            </button>
-          ))}
-        </div>
-      ) : null}
+      <div role="group" aria-label="Mostrar" className="mt-5 flex gap-2">
+        {TABS[role].map(({ key, label }) => (
+          <button
+            key={key}
+            type="button"
+            onClick={() => {
+              setChosenTab(key);
+              setNotice(null);
+              setError(null);
+            }}
+            aria-pressed={tab === key}
+            className={cn(
+              "focus-visible:ring-brand-500 min-h-11 flex-1 rounded-xl border px-2 text-sm font-semibold transition focus-visible:ring-2 focus-visible:outline-none sm:flex-none sm:px-5",
+              tab === key
+                ? "border-brand-600 bg-brand-600 text-white"
+                : "border-line text-ink hover:bg-brand-50 bg-white",
+            )}
+          >
+            {label}
+            {key !== "past" && groups[key].length > 0
+              ? ` (${groups[key].length})`
+              : ""}
+          </button>
+        ))}
+      </div>
 
       {notice ? (
         <Alert tone="success" className="mt-5">
@@ -396,7 +415,7 @@ export function BookingsView() {
       {status === "loading" ? (
         <div className="text-muted mt-6 flex items-center gap-3 text-sm">
           <Spinner className="size-4" />
-          <span>Cargando reservas…</span>
+          <span>Cargando tus sesiones…</span>
         </div>
       ) : null}
 
@@ -406,255 +425,35 @@ export function BookingsView() {
         </Button>
       ) : null}
 
-      {status === "ready" && items.length === 0 ? (
-        <div className="border-line text-muted mt-6 rounded-2xl border border-dashed px-5 py-8 text-sm">
-          {filter ? (
-            <p>No hay reservas en este estado.</p>
-          ) : role === "mentee" ? (
-            <div className="space-y-3">
-              <p>Aún no tienes reservas.</p>
-              <Link
-                href="/mentors"
-                className={buttonClassName({
-                  variant: "secondary",
-                  size: "sm",
-                })}
-              >
-                Explorar mentoras
-              </Link>
-            </div>
-          ) : (
-            <div className="space-y-3">
-              <p>
-                Aún no tienes solicitudes. Revisa que tus ofertas y tu
-                disponibilidad estén completas.
-              </p>
-              <Link
-                href="/dashboard/availability"
-                className={buttonClassName({
-                  variant: "secondary",
-                  size: "sm",
-                })}
-              >
-                Ir a disponibilidad
-              </Link>
-            </div>
-          )}
-        </div>
+      {status === "ready" && shown.length === 0 ? (
+        <EmptyGroup group={tab} role={role} />
       ) : null}
 
-      <ul className="mt-6 space-y-3">
-        {items.map((booking) => (
-          <li
+      <ul className="mt-5 space-y-4">
+        {shown.map((booking) => (
+          <BookingCard
             key={booking.id}
-            className="border-line rounded-2xl border bg-white p-5 shadow-sm"
-          >
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <h2 className="text-ink text-base font-semibold">
-                    {booking.offering.title}
-                  </h2>
-                  <Badge tone={statusTone(booking.status)}>
-                    {bookingStatusLabel(booking.status, booking.noShowParty)}
-                  </Badge>
-                </div>
-                <p className="text-muted mt-1 text-sm">
-                  Con {counterpartName(booking, role)} ·{" "}
-                  {formatDateTime(booking.session.startsAt)}
-                </p>
-                <p className="text-muted mt-1 text-xs">
-                  {booking.offering.durationMinutes} min ·{" "}
-                  {booking.offering.isFree ? "Gratis" : formatPrice(booking)}
-                </p>
-              </div>
-
-              {booking.status === "confirmed" ? (
-                <div className="flex flex-col items-end gap-1.5">
-                  <Link
-                    href={`/call/${booking.id}`}
-                    className={buttonClassName({ size: "sm" })}
-                  >
-                    Entrar a la videollamada
-                  </Link>
-                  {booking.session.meetingUrl ? (
-                    <a
-                      href={booking.session.meetingUrl}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="text-brand-700 text-xs font-semibold underline"
-                    >
-                      Enlace alternativo
-                    </a>
-                  ) : null}
-                </div>
-              ) : null}
-            </div>
-
-            <BookingTimeline
-              status={booking.status}
-              expiresAt={booking.expiresAt}
-              className="mt-4"
-            />
-
-            {booking.message ? (
-              <p className="bg-canvas text-muted mt-3 rounded-xl px-3 py-2 text-sm">
-                “{booking.message}”
-              </p>
-            ) : null}
-
-            {booking.cancelReason ? (
-              <p className="text-muted mt-3 text-xs">
-                Motivo: {booking.cancelReason}
-              </p>
-            ) : null}
-
-            <div className="mt-3 flex justify-end">
-              <button
-                type="button"
-                onClick={() => setReporting(booking)}
-                className="text-muted hover:text-danger-700 text-xs underline"
-              >
-                Reportar o bloquear
-              </button>
-            </div>
-
-            {role === "mentor" && booking.status === "requested" ? (
-              <div className="mt-4 space-y-2">
-                <div className="max-w-md space-y-1.5">
-                  <label
-                    htmlFor={`meeting-${booking.id}`}
-                    className="text-ink block text-xs font-medium"
-                  >
-                    Enlace alternativo (opcional)
-                  </label>
-                  <Input
-                    id={`meeting-${booking.id}`}
-                    type="url"
-                    value={meetingUrls[booking.id] ?? ""}
-                    onChange={(event) =>
-                      setMeetingUrls((current) => ({
-                        ...current,
-                        [booking.id]: event.target.value,
-                      }))
-                    }
-                    placeholder="https://meet.example.com/sesion"
-                  />
-                  <p className="text-muted text-xs">
-                    La sesión se hace en la videollamada de Steam Society. Si
-                    quieres, deja un enlace de otra plataforma por si falla.
-                  </p>
-                  {booking.offering.isFree ? null : (
-                    <p className="text-muted text-xs">
-                      Al aceptar, la reserva queda pendiente del pago de la
-                      mentorada y se confirma cuando el pago se acredita.
-                    </p>
-                  )}
-                </div>
-                <div className="flex flex-wrap gap-2">
-                  <Button
-                    type="button"
-                    size="sm"
-                    loading={busyId === booking.id}
-                    onClick={() => void handleAction(booking, "accept")}
-                  >
-                    Aceptar
-                  </Button>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="danger"
-                    disabled={busyId === booking.id}
-                    onClick={() => void handleAction(booking, "decline")}
-                  >
-                    Rechazar
-                  </Button>
-                </div>
-              </div>
-            ) : null}
-
-            {booking.status === "confirmed" ? (
-              <div className="mt-4 flex flex-wrap gap-2">
-                {role === "mentor" ? (
-                  <>
-                    <Button
-                      type="button"
-                      size="sm"
-                      loading={busyId === booking.id}
-                      onClick={() => void handleAction(booking, "complete")}
-                    >
-                      Marcar completada
-                    </Button>
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="secondary"
-                      disabled={busyId === booking.id}
-                      onClick={() => void handleAction(booking, "no-show")}
-                    >
-                      La mentorada no asistió
-                    </Button>
-                  </>
-                ) : (
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="secondary"
-                    disabled={busyId === booking.id}
-                    onClick={() => void handleAction(booking, "no-show")}
-                  >
-                    La mentora no asistió
-                  </Button>
-                )}
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="danger"
-                  disabled={busyId === booking.id}
-                  onClick={() => void handleAction(booking, "cancel")}
-                >
-                  Cancelar
-                </Button>
-              </div>
-            ) : null}
-
-            {role === "mentee" &&
-            (booking.status === "requested" ||
-              booking.status === "awaiting_payment") ? (
-              <div className="mt-4 space-y-2">
-                {booking.status === "awaiting_payment" &&
-                paymentsEnabled === false ? (
-                  <p className="text-muted text-xs">
-                    El pago en línea todavía no está disponible.
-                  </p>
-                ) : null}
-                <div className="flex flex-wrap gap-2">
-                  {booking.status === "awaiting_payment" &&
-                  paymentsEnabled === true ? (
-                    <Button
-                      type="button"
-                      size="sm"
-                      loading={busyId === booking.id}
-                      onClick={() => void handlePay(booking)}
-                    >
-                      Pagar {formatPrice(booking)}
-                    </Button>
-                  ) : null}
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="danger"
-                    disabled={busyId === booking.id}
-                    onClick={() => void handleAction(booking, "cancel")}
-                  >
-                    Cancelar solicitud
-                  </Button>
-                </div>
-              </div>
-            ) : null}
-          </li>
+            booking={booking}
+            role={role}
+            now={now}
+            busy={busyId === booking.id}
+            paymentsEnabled={paymentsEnabled}
+            onAction={(action, meetingUrl) =>
+              handleAction(booking, action, meetingUrl)
+            }
+            onReport={() => setReporting(booking)}
+          />
         ))}
       </ul>
+
+      {asking ? (
+        <ConfirmDialog
+          {...QUESTIONS[asking.action]}
+          busy={busyId === asking.booking.id}
+          onConfirm={handleConfirmed}
+          onClose={() => setAsking(null)}
+        />
+      ) : null}
 
       {reporting ? (
         <ReportDialog
@@ -681,6 +480,35 @@ export function BookingsView() {
             Cargar más
           </Button>
         </div>
+      ) : null}
+    </div>
+  );
+}
+
+function EmptyGroup({
+  group,
+  role,
+}: {
+  group: BookingGroup;
+  role: "mentee" | "mentor";
+}) {
+  const offersSearch = group === "upcoming" && role === "mentee";
+
+  return (
+    <div className="border-line mt-6 space-y-4 rounded-2xl border border-dashed px-5 py-8 text-base">
+      <p className="text-muted">
+        {group === "past"
+          ? "Aquí verás las sesiones que ya pasaron."
+          : group === "pending"
+            ? "No tienes solicitudes por responder. Cuando alguien te pida una sesión, aparecerá aquí."
+            : role === "mentor"
+              ? "Aún no tienes sesiones confirmadas."
+              : "Aún no tienes sesiones. Elige una mentora y pídele una."}
+      </p>
+      {offersSearch ? (
+        <Link href="/mentors" className={buttonClassName()}>
+          Buscar mentora
+        </Link>
       ) : null}
     </div>
   );

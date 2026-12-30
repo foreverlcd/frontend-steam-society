@@ -7,7 +7,7 @@ export const instant = false;
 export default function OfferingsPage() {
   return (
     <RequireAuth roles={["mentor"]}>
-      <ApprovalGate title="Mis ofertas">
+      <ApprovalGate title="Mis horarios">
         <OfferingsView />
       </ApprovalGate>
     </RequireAuth>

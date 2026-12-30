@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { RequireAuth } from "@/components/auth/require-auth";
 import { CallView } from "@/components/call/call-view";
 
 export const metadata: Metadata = {
@@ -16,9 +15,5 @@ export default async function CallPage({
 }) {
   const { bookingId } = await params;
 
-  return (
-    <RequireAuth roles={["mentee", "mentor"]}>
-      <CallView bookingId={bookingId} />
-    </RequireAuth>
-  );
+  return <CallView bookingId={bookingId} />;
 }

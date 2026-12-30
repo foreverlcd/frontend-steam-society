@@ -59,6 +59,17 @@
     @apply bg-canvas text-ink antialiased;
   }
 
+  /* Lifts the cookie notice above whatever is fixed to the bottom. */
+  @media (width < 40rem) {
+    body:has([data-bottom-nav]) {
+      --bottom-bar: 4.5rem;
+    }
+  }
+
+  body:has([data-flow-actions]) {
+    --bottom-bar: 5.5rem;
+  }
+
   ::selection {
     background-color: var(--color-brand-200);
     color: var(--color-ink);

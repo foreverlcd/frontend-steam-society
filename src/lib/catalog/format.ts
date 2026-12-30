@@ -41,6 +41,46 @@ export function formatDateTime(value: string, timezone?: string): string {
   }).format(date);
 }
 
+/** "19:00" -> "7:00 p. m.", with spaces that never break the line. */
+export function formatClock(time: string): string {
+  const [hours, minutes = "00"] = time.split(":");
+  const hour = Number(hours);
+
+  if (Number.isNaN(hour)) {
+    return time;
+  }
+
+  return `${hour % 12 || 12}:${minutes.slice(0, 2)}\u00a0${hour < 12 ? "a.\u00a0m." : "p.\u00a0m."}`;
+}
+
+/** "jueves 31 de diciembre, 5:45 p. m." in the viewer's time. */
+export function formatSessionDate(value: string, timezone?: string): string {
+  const date = new Date(value);
+
+  if (Number.isNaN(date.getTime())) {
+    return value;
+  }
+
+  const options = timezone ? { timeZone: timezone } : {};
+  const day = new Intl.DateTimeFormat("es-PE", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    ...options,
+  })
+    .format(date)
+    .replace(",", "");
+  const time = new Intl.DateTimeFormat("en-GB", {
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+    ...options,
+  }).format(date);
+  const text = `${day}, ${formatClock(time)}`;
+
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
 export function formatDayHeading(day: string): string {
   const date = new Date(`${day}T12:00:00Z`);
 
@@ -103,6 +143,11 @@ export const COUNTRY_OPTIONS = [
   { value: "MX", label: "México" },
   { value: "BR", label: "Brasil" },
 ] as const;
+
+/** "PE" -> "Perú"; unknown codes stay as they are. */
+export function countryName(code: string | null): string | null {
+  return COUNTRY_OPTIONS.find(({ value }) => value === code)?.label ?? code;
+}
 
 export const AREA_TONE_COUNT = 5;
 

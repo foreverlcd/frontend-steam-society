@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { MentorDetailView } from "./mentor-detail-view";
 
 const mocks = vi.hoisted(() => ({
+  emailVerified: true,
   refresh: vi.fn(),
   getMentor: vi.fn(),
   getProfile: vi.fn(),
@@ -13,6 +14,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock("@/lib/auth/auth-context", () => ({
   useAuth: () => ({
     user: {
+      emailVerified: mocks.emailVerified,
       id: "mentee-1",
       email: "mentee@example.com",
       role: "mentee",
@@ -78,6 +80,7 @@ const slots = [
 ];
 
 beforeEach(() => {
+  mocks.emailVerified = true;
   mocks.refresh.mockReset();
   mocks.getMentor.mockReset().mockResolvedValue(mentor);
   mocks.getProfile.mockReset().mockResolvedValue({
@@ -114,15 +117,17 @@ describe("MentorDetailView", () => {
       await screen.findByRole("heading", { name: "Daniela Ríos" }),
     ).toBeInTheDocument();
     expect(
-      await screen.findByRole("heading", { name: "Conversación inicial 1:1" }),
+      await screen.findByText(/Conversación inicial 1:1/),
     ).toBeInTheDocument();
 
-    fireEvent.click(await screen.findByRole("button", { name: "09:00" }));
+    fireEvent.click(
+      await screen.findByRole("button", { name: /^9:00\sa\.\sm\.$/ }),
+    );
     fireEvent.change(
-      await screen.findByLabelText("Mensaje para la mentora (opcional)"),
+      await screen.findByLabelText("¿De qué quieres conversar? (opcional)"),
       { target: { value: "Quiero preparar una entrevista." } },
     );
-    fireEvent.click(screen.getByRole("button", { name: "Solicitar reserva" }));
+    fireEvent.click(screen.getByRole("button", { name: "Pedir la sesión" }));
 
     await waitFor(() => {
       expect(mocks.createBooking).toHaveBeenCalledWith({
@@ -132,12 +137,12 @@ describe("MentorDetailView", () => {
       });
     });
     expect(
-      await screen.findByText(/Tu solicitud fue enviada/),
+      await screen.findByRole("heading", { name: /Tu solicitud fue enviada/ }),
     ).toBeInTheDocument();
     expect(screen.getByText(/Tiene hasta el .* para responder/)).toBeVisible();
     expect(screen.queryByText(/requested/)).not.toBeInTheDocument();
     expect(
-      screen.getByRole("link", { name: "Ir a Mis reservas" }),
+      screen.getByRole("link", { name: "Ver mis sesiones" }),
     ).toHaveAttribute("href", "/dashboard/bookings");
     expect(screen.getByRole("listitem", { current: "step" })).toHaveTextContent(
       /La mentora responde/,
@@ -147,8 +152,11 @@ describe("MentorDetailView", () => {
   it("adds a suggested question to the message without losing the text", async () => {
     render(<MentorDetailView mentorId="mentor-1" />);
 
+    fireEvent.click(
+      await screen.findByRole("button", { name: /^9:00\sa\.\sm\.$/ }),
+    );
     const field = await screen.findByLabelText(
-      "Mensaje para la mentora (opcional)",
+      "¿De qué quieres conversar? (opcional)",
     );
     fireEvent.change(field, { target: { value: "Hola." } });
     const idea = screen.getByRole("button", { name: /un día normal/ });
@@ -164,12 +172,25 @@ describe("MentorDetailView", () => {
     render(<MentorDetailView mentorId="mentor-1" />);
 
     expect(
-      await screen.findByText(
-        /Antes de reservar necesitas completar tu perfil/,
-      ),
+      await screen.findByText(/Antes de pedir una sesión/),
     ).toBeInTheDocument();
     expect(
-      screen.getByRole("link", { name: "Completar mi perfil" }),
-    ).toHaveAttribute("href", "/dashboard/profile");
+      screen.getByRole("link", { name: "Responder ahora" }),
+    ).toHaveAttribute("href", "/onboarding");
+  });
+
+  it("asks to confirm the e-mail before writing the request", async () => {
+    mocks.emailVerified = false;
+    render(<MentorDetailView mentorId="mentor-1" />);
+    fireEvent.click(
+      await screen.findByRole("button", { name: /^9:00\sa\.\sm\.$/ }),
+    );
+
+    expect(screen.getByText(/confirma tu correo/)).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Pedir la sesión" }),
+    ).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Ya lo confirmé" }));
+    await waitFor(() => expect(mocks.refresh).toHaveBeenCalled());
   });
 });

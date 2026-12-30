@@ -107,7 +107,10 @@ export default function ParaMentorasPage() {
           eyebrow="Para mentoras"
           title="Comparte tu experiencia y abre camino a otras mujeres."
           lead="Únete a una comunidad de profesionales STEAM que están cerrando la brecha de género, una conversación a la vez."
-          primary={{ href: "/register", label: "Quiero ser mentora" }}
+          primary={{
+            href: "/register?role=mentor",
+            label: "Quiero ser mentora",
+          }}
           secondary={{ href: "/mentors", label: "Ver mentoras actuales" }}
         />
 
@@ -159,7 +162,10 @@ export default function ParaMentorasPage() {
         <CtaBand
           title="¿Te sumas como mentora?"
           lead="Crea tu cuenta, completa tu perfil y el equipo lo revisará."
-          primary={{ href: "/register", label: "Postular como mentora" }}
+          primary={{
+            href: "/register?role=mentor",
+            label: "Postular como mentora",
+          }}
           secondary={{ href: "/help", label: "Reglas de la comunidad" }}
         />
       </main>
