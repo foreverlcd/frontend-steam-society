@@ -77,6 +77,7 @@ export function BookingCard({
   const answering = role === "mentor" && status === "requested";
   // Mirrors the API (booking-status.ts): free sessions can be cancelled until
   // they start, paid ones until they end.
+  const group = offering.type === "group";
   const canCancel =
     (role === "mentee" &&
       (status === "requested" || status === "awaiting_payment")) ||
@@ -87,19 +88,26 @@ export function BookingCard({
       <div>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-ink text-lg font-semibold">
-            Con {counterpartName(booking, role)}
+            {group ? offering.title : `Con ${counterpartName(booking, role)}`}
           </h2>
           <Badge tone={statusTone(status)}>
             {answering
               ? "Espera tu respuesta"
-              : bookingStatusLabel(status, booking.noShowParty)}
+              : group && status === "confirmed"
+                ? ended
+                  ? "Terminada"
+                  : "Tienes tu lugar"
+                : bookingStatusLabel(status, booking.noShowParty)}
           </Badge>
         </div>
         <p className="text-ink mt-1 text-base">
           {formatSessionDate(session.startsAt)}
         </p>
         <p className="text-muted mt-1 text-sm">
-          {offering.title} · {offering.durationMinutes} min
+          {group
+            ? `Reunión en grupo con ${counterpartName(booking, role)}`
+            : offering.title}{" "}
+          · {offering.durationMinutes} min
           {offering.isFree ? "" : ` · ${formatPrice(booking)}`}
         </p>
       </div>
@@ -155,7 +163,7 @@ export function BookingCard({
               className: "w-full sm:w-auto",
             })}
           >
-            Entrar a la videollamada
+            {group ? "Entrar a la reunión" : "Entrar a la videollamada"}
           </Link>
         ) : started ? null : (
           <p className="bg-brand-50 text-brand-800 rounded-xl px-4 py-3 text-sm">
@@ -165,7 +173,10 @@ export function BookingCard({
         )
       ) : null}
 
-      {status === "confirmed" && started && (role === "mentor" || ended) ? (
+      {status === "confirmed" &&
+      !group &&
+      started &&
+      (role === "mentor" || ended) ? (
         <div className="space-y-2">
           <p className="text-ink text-sm font-medium">¿Se realizó la sesión?</p>
           <div className="flex flex-wrap gap-2">
@@ -243,7 +254,9 @@ export function BookingCard({
                 onClick={() => onAction("cancel")}
               >
                 {status === "confirmed"
-                  ? "Cancelar la sesión"
+                  ? group
+                    ? "Dejar mi lugar"
+                    : "Cancelar la sesión"
                   : "Cancelar solicitud"}
               </Button>
             ) : null}

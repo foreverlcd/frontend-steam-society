@@ -1,7 +1,10 @@
 import { apiFetch, apiUrl } from "./client";
 
 export interface CallInfo {
-  bookingId: string;
+  /** Null for the mentor of a group: she has no booking. */
+  bookingId: string | null;
+  sessionId: string;
+  kind: "one_to_one" | "group";
   role: "mentee" | "mentor";
   offeringTitle: string;
   peerName: string;
@@ -13,6 +16,8 @@ export interface CallInfo {
   /** External link the mentor may have shared, as a plan B. */
   meetingUrl: string | null;
   iceServers: RTCIceServer[];
+  /** Video server room; null = peer to peer (1:1 only) or not open yet. */
+  room: { url: string; token: string } | null;
 }
 
 export type CallSignal =

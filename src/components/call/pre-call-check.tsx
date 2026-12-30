@@ -26,10 +26,12 @@ export function PreCallCheck({
 }: {
   stream: MediaStream | null;
   micOn: boolean;
-  iceServers: RTCIceServer[];
+  /** Null when the call uses a video server: there is no network to guess. */
+  iceServers: RTCIceServer[] | null;
 }) {
-  const network = useNetworkCheck(iceServers);
   const hasMic = (stream?.getAudioTracks().length ?? 0) > 0;
+
+  if (!iceServers && !hasMic) return null;
 
   return (
     <section
@@ -37,23 +39,31 @@ export function PreCallCheck({
       className="border-line space-y-3 rounded-2xl border bg-white p-4 text-sm"
     >
       {stream && hasMic ? <MicMeter stream={stream} micOn={micOn} /> : null}
-      <p role="status" className="text-ink flex items-start gap-2">
-        <span
-          aria-hidden="true"
-          className={cn(
-            "mt-1.5 size-2 shrink-0 rounded-full",
-            network === "relay"
-              ? "bg-success-700"
-              : network === "direct"
-                ? "bg-brand-500"
-                : network === "blocked"
-                  ? "bg-danger-600"
-                  : "bg-line",
-          )}
-        />
-        {NETWORK_TEXT[network]}
-      </p>
+      {iceServers ? <NetworkStatus iceServers={iceServers} /> : null}
     </section>
+  );
+}
+
+function NetworkStatus({ iceServers }: { iceServers: RTCIceServer[] }) {
+  const network = useNetworkCheck(iceServers);
+
+  return (
+    <p role="status" className="text-ink flex items-start gap-2">
+      <span
+        aria-hidden="true"
+        className={cn(
+          "mt-1.5 size-2 shrink-0 rounded-full",
+          network === "relay"
+            ? "bg-success-700"
+            : network === "direct"
+              ? "bg-brand-500"
+              : network === "blocked"
+                ? "bg-danger-600"
+                : "bg-line",
+        )}
+      />
+      {NETWORK_TEXT[network]}
+    </p>
   );
 }
 

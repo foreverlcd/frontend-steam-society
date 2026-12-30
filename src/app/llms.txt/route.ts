@@ -27,6 +27,7 @@ export function GET() {
 Datos clave:
 
 - Mentorías 1 a 1 por videollamada dentro de la plataforma, con chat de texto. Las llamadas no se graban y el chat no se guarda.
+- Reuniones en grupo gratuitas: una mentora y varias participantes por videollamada.
 - Áreas: ciencia, tecnología, ingeniería, arte y matemáticas (STEAM).
 - Mercado: Perú primero, luego Latinoamérica. Idioma principal: español.
 - Registro gratuito. Cada mentora indica si su sesión es gratuita o tiene precio.

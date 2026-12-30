@@ -9,6 +9,7 @@ export function usePeerReport(info: CallInfo) {
   const [loading, setLoading] = useState(false);
 
   async function open() {
+    if (!info.bookingId) return;
     setLoading(true);
     setError(null);
     try {

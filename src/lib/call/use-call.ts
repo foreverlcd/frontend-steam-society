@@ -31,6 +31,8 @@ export type CallPhase =
 export interface ChatMessage {
   id: string;
   from: "me" | "peer";
+  /** Who wrote it, in a group. */
+  author?: string;
   text: string;
   sentAt: number;
 }
@@ -77,7 +79,9 @@ export function useCall(info: CallInfo, localStream: MediaStream | null) {
   const outbox = useRef<Promise<unknown>>(Promise.resolve());
   const inbox = useRef<Promise<unknown>>(Promise.resolve());
 
-  const { bookingId, iceServers } = info;
+  const { iceServers } = info;
+  // Only the mentor of a group has none, and groups never come here.
+  const bookingId = info.bookingId ?? "";
   const polite = info.role === "mentee";
 
   useEffect(() => {

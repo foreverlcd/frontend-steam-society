@@ -26,7 +26,7 @@ export const HOME_FAQ: FaqItem[] = [
   {
     question: "¿Cómo es una sesión?",
     answer:
-      "Eliges un horario libre de la mentora y le envías una solicitud. Ella la acepta o la rechaza; si no responde en 48 horas, la solicitud vence. La sesión es una videollamada dentro de Steam Society, con chat de texto. La llamada va directo entre las dos personas, no se graba y el chat no se guarda.",
+      "Eliges un horario libre de la mentora y le envías una solicitud. Ella la acepta o la rechaza; si no responde en 48 horas, la solicitud vence. La sesión es una videollamada dentro de Steam Society, con chat de texto. La llamada no se graba y el chat no se guarda. Algunas mentoras también abren reuniones en grupo, gratuitas, a las que te unes con un toque.",
   },
   {
     question: "¿Quién puede ser mentora?",

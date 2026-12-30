@@ -8,6 +8,7 @@ import {
   type BookingAction,
 } from "@/components/dashboard/booking-card";
 import { ReportDialog } from "@/components/safety/report-dialog";
+import { MentorGroups } from "@/components/groups/mentor-groups";
 import { Alert } from "@/components/ui/alert";
 import { Button, buttonClassName } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -433,6 +434,10 @@ export function BookingsView() {
         </Button>
       ) : null}
 
+      {role === "mentor" && tab === "upcoming" ? (
+        <MentorGroups className="mt-6" />
+      ) : null}
+
       {status === "ready" && shown.length === 0 ? (
         <EmptyGroup group={tab} role={role} />
       ) : null}
@@ -510,7 +515,7 @@ function EmptyGroup({
           : group === "pending"
             ? "No tienes solicitudes por responder. Cuando alguien te pida una sesión, aparecerá aquí."
             : role === "mentor"
-              ? "Aún no tienes sesiones confirmadas."
+              ? "Aún no tienes sesiones uno a uno confirmadas."
               : "Aún no tienes sesiones. Elige una mentora y pídele una."}
       </p>
       {offersSearch ? (

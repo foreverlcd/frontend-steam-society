@@ -115,7 +115,7 @@ export function CallChat({
                 {message.text}
               </p>
               <span className="text-muted mt-1 text-[11px]">
-                {mine ? "Tú" : peerName} ·{" "}
+                {mine ? "Tú" : (message.author ?? peerName)} ·{" "}
                 {timeFormat.format(new Date(message.sentAt))}
               </span>
             </li>
