@@ -3,6 +3,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Banner } from "@/components/brand/banner";
 import { MentorCard } from "@/components/catalog/mentor-card";
+import { OpenGroups } from "@/components/groups/open-groups";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -197,6 +198,8 @@ export function CatalogView() {
         title="Encuentra a tu mentora"
         description="Abre una para conocerla y ver sus horarios."
       />
+
+      <OpenGroups className="mt-6" />
 
       <form
         onSubmit={handleSubmit}

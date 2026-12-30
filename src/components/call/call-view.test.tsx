@@ -49,6 +49,9 @@ function callInfo(overrides: Record<string, unknown> = {}) {
   const startsAt = Date.now() + 2 * HOUR;
   return {
     bookingId: "b1",
+    sessionId: "s1",
+    kind: "one_to_one",
+    room: null,
     role: "mentee",
     offeringTitle: "Primeros pasos en robótica",
     peerName: "Lucía Rojas",

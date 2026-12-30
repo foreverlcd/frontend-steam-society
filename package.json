@@ -16,6 +16,7 @@
     "ui:shots": "node scripts/ui-shots.mjs"
   },
   "dependencies": {
+    "livekit-client": "^2.26.3",
     "lucide-react": "^1.96.0",
     "next": "16.4.6",
     "react": "19.3.0",

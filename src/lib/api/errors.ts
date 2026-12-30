@@ -61,6 +61,15 @@ const CODE_MESSAGES: Record<string, string> = {
   BOOKING_MENTEE_OVERLAP: "Ya tienes otra reserva en ese horario.",
   BOOKING_STATUS_CONFLICT:
     "La reserva cambió de estado. Recarga y vuelve a intentarlo.",
+  GROUP_SESSION_NOT_FOUND: "No encontramos esa reunión.",
+  GROUP_SESSION_FULL: "Ya no quedan lugares en esta reunión.",
+  GROUP_SESSION_CLOSED: "Esta reunión ya no recibe inscripciones.",
+  GROUP_SESSION_INVALID_START:
+    "Elige una fecha y hora que aún no pasen, dentro de los próximos 90 días.",
+  VIDEO_ROOM_UNREACHABLE:
+    "Perdió su lugar, pero no pudimos sacarla de la sala. Inténtalo de nuevo.",
+  GROUP_SESSIONS_DISABLED:
+    "Las reuniones en grupo no están disponibles por ahora.",
   BOOKING_EXPIRED: "La solicitud de reserva venció.",
   INVALID_BOOKING_TRANSITION:
     "La reserva ya no permite esa acción. Recarga y vuelve a intentarlo.",

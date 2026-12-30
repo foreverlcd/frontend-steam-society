@@ -8,6 +8,7 @@ import {
   type BookingAction,
 } from "@/components/dashboard/booking-card";
 import { ReportDialog } from "@/components/safety/report-dialog";
+import { MentorGroups } from "@/components/groups/mentor-groups";
 import { Alert } from "@/components/ui/alert";
 import { Button, buttonClassName } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -76,6 +77,13 @@ const QUESTIONS: Record<
     description: "Quedará registrado que no asistió.",
     confirmLabel: "Sí, no vino",
   },
+};
+
+const LEAVE_GROUP: (typeof QUESTIONS)["cancel"] = {
+  title: "¿Dejar tu lugar?",
+  description:
+    "Quedará libre para otra persona. Puedes volver a inscribirte si todavía hay lugares.",
+  confirmLabel: "Sí, dejar mi lugar",
 };
 
 function paymentResult(): string | null {
@@ -367,7 +375,10 @@ export function BookingsView() {
       void run(
         booking,
         () => cancelBooking(booking.id, reason || undefined),
-        () => "Listo, se canceló.",
+        () =>
+          booking.offering.type === "group"
+            ? "Listo, dejaste tu lugar."
+            : "Listo, se canceló.",
       );
     } else {
       void run(
@@ -433,6 +444,10 @@ export function BookingsView() {
         </Button>
       ) : null}
 
+      {role === "mentor" && tab === "upcoming" ? (
+        <MentorGroups className="mt-6" />
+      ) : null}
+
       {status === "ready" && shown.length === 0 ? (
         <EmptyGroup group={tab} role={role} />
       ) : null}
@@ -456,7 +471,9 @@ export function BookingsView() {
 
       {asking ? (
         <ConfirmDialog
-          {...QUESTIONS[asking.action]}
+          {...(asking.booking.offering.type === "group"
+            ? LEAVE_GROUP
+            : QUESTIONS[asking.action])}
           busy={busyId === asking.booking.id}
           onConfirm={handleConfirmed}
           onClose={() => setAsking(null)}
@@ -510,7 +527,7 @@ function EmptyGroup({
           : group === "pending"
             ? "No tienes solicitudes por responder. Cuando alguien te pida una sesión, aparecerá aquí."
             : role === "mentor"
-              ? "Aún no tienes sesiones confirmadas."
+              ? "Aún no tienes sesiones uno a uno confirmadas."
               : "Aún no tienes sesiones. Elige una mentora y pídele una."}
       </p>
       {offersSearch ? (

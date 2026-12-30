@@ -23,7 +23,7 @@ export const metadata: Metadata = {
 const SAFETY = [
   "Revisamos cada perfil de mentora antes de publicarlo.",
   "Reportar o bloquear a alguien toma un clic, y el equipo revisa cada reporte.",
-  "La videollamada va directo entre ustedes dos: no se graba y el chat no se guarda.",
+  "Las videollamadas no se graban y el chat no se guarda.",
   "Si tienes menos de 14 años, pedimos la autorización de tu madre, padre o tutor.",
 ];
 

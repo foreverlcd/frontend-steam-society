@@ -127,9 +127,8 @@ const SECTIONS: LegalSection[] = [
         <li>No usamos publicidad ni herramientas de analítica de terceros.</li>
         <li>No grabamos las videollamadas.</li>
         <li>
-          No guardamos el chat de la videollamada: va directo entre las dos
-          personas y desaparece al cerrar la llamada. Por eso el equipo no puede
-          revisarlo si haces un reporte.
+          No guardamos el chat de la videollamada: desaparece al terminar. Por
+          eso el equipo no puede revisarlo si haces un reporte.
         </li>
       </ul>
     ),
@@ -180,8 +179,13 @@ const SECTIONS: LegalSection[] = [
           </li>
           <li>
             <strong>Durante la videollamada:</strong> para conectar la llamada,
-            tu navegador comparte tu dirección IP con la otra persona y con
-            servidores de conexión (STUN/TURN).
+            el video, el audio y el chat pasan por un proveedor de videollamadas
+            (LiveKit), que recibe tu dirección IP y tu nombre y no graba nada.
+            Si ese servicio no está disponible, la llamada va directo entre las
+            dos personas y tu navegador comparte tu dirección IP con la otra
+            persona y con servidores de conexión (STUN/TURN). En una reunión en
+            grupo, las demás participantes ven tu nombre y la inicial de tu
+            apellido; la mentora ve tu nombre completo.
           </li>
           <li>
             <strong>Proveedores que trabajan para nosotros:</strong> servidores

@@ -27,12 +27,14 @@ export interface BlockedUser {
   blockedAt: string;
 }
 
-export interface CreateReportInput {
-  reportedUserId: string;
-  bookingId?: string;
+export type CreateReportInput = {
   reason: ReportReason;
   details?: string;
-}
+} & (
+  | { reportedUserId: string; bookingId?: string }
+  /** Someone else in a group: only the API knows who has that seat. */
+  | { groupSeatId: string }
+);
 
 export function createReport(
   input: CreateReportInput,

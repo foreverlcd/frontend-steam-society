@@ -73,7 +73,9 @@ El arnés completo está en `../backend-steam-society/docs/HARNESS.md`: roles, d
 - `GET|POST /me/offerings`, `PATCH /me/offerings/:id`, `POST /me/offerings/:id/archive`.
 - `GET|PUT /me/availability`: franjas semanales de la mentora.
 - `POST /bookings`, `GET /bookings`, `GET /bookings/:id`.
-- `POST /bookings/:id/accept|decline|cancel|complete|no-show`.
+- `POST /bookings/:id/accept|decline|cancel|complete|no-show` y `POST /bookings/:id/remove` (la mentora retira a alguien de su grupo).
+- `GET /group-sessions?mentorId` (pública; `enabled: false` si la API no tiene LiveKit), `POST /group-sessions`, `POST /group-sessions/:id/join|cancel`, `GET /group-sessions/:id/attendees`, `GET /group-sessions/:id/call` y `POST /group-sessions/:id/call/mute-all` (mentora).
+- `CallInfo.room` trae la sala de LiveKit (ADR-030) y se entra con `useRoom` (`livekit-client`, cargado solo al entrar). Si es `null`, la llamada 1:1 va de navegador a navegador con `useCall`. En un grupo la identidad de una mentee es su reserva, nunca su usuario; para reportarla se envía `groupSeatId`.
 - Menores de 14: `POST /auth/register` exige `guardianEmail` (distinto del propio) además de `guardianConsent: true`; `/me` trae `guardianConsentPending` (mientras sea `true`, reservar y enviar perfil dan `403 GUARDIAN_CONSENT_PENDING`; aviso `GuardianConsentBanner`). El adulto autoriza en la página pública `/guardian-consent?token=` con un clic (`POST /auth/guardian-consent/confirm`); la usuaria reenvía o corrige el correo con `POST /me/guardian-consent/resend` (`{ guardianEmail? }`).
 - `GET /me/mfa`, `POST /me/mfa/totp/setup` (`{ password }`: la contraseña otra vez, para que una sesión robada no pueda atar otra app), `POST /me/mfa/totp/confirm` (`{ code }`; avisa por correo), `POST /me/mfa/recovery-codes` y `POST /me/mfa/disable` (`{ password, code }`).
 - `GET /admin/mentors`: bandeja paginada por cursor; filtros `status`, `limit` y `cursor`.
@@ -102,11 +104,12 @@ El arnés completo está en `../backend-steam-society/docs/HARNESS.md`: roles, d
 - `/mentors` y `/mentors/[id]`: catálogo, detalle, slots y solicitud de reserva.
 - `/onboarding`: una pregunta por pantalla (títulos en `src/lib/onboarding/screens.ts`), presentación y envío de la mentora; con todo respondido muestra "Tus respuestas". `/onboarding/schedule`: días y horas de la mentora aprobada.
 - `/dashboard`: lo siguiente que hay que hacer (próxima sesión, recomendaciones o pasos de la mentora). Todo `/dashboard/*` exige el onboarding completo.
+- `/dashboard/groups` (reuniones en grupo de la mentora), `/call/[bookingId]` y `/call/group/[sessionId]` (entrada de la mentora).
 - `/dashboard/offerings`, `/dashboard/availability`, `/dashboard/bookings` y `/dashboard/profile`: programación, reservas y perfil.
 - `/admin`: Resumen con las colas que requieren atención.
 - `/admin/reports`, `/admin/mentors`, `/admin/people` y `/admin/bookings`: moderación de reportes, revisión de mentoras, personas (suspender/reactivar) y reservas (cancelar).
 
-Las reservas de pago quedan en `awaiting_payment` hasta que el módulo de pagos acredita el cobro. Con `PAYMENTS_PROVIDER=disabled` (piloto) no hay botón Pagar; con `fake` el pago se simula en `/payments/fake-checkout`. La reserva grupal aún no está disponible en el backend. `noShowParty` es la persona ausente; el enlace de sesión debe ser `https://`.
+Las reservas de pago quedan en `awaiting_payment` hasta que el módulo de pagos acredita el cobro. Con `PAYMENTS_PROVIDER=disabled` (piloto) no hay botón Pagar; con `fake` el pago se simula en `/payments/fake-checkout`. Las reuniones en grupo van por `/group-sessions`, no por `/bookings`. `noShowParty` es la persona ausente; el enlace de sesión debe ser `https://`.
 
 ## Autenticación y autorización
 

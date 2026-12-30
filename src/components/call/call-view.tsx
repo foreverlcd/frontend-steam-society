@@ -1,26 +1,30 @@
 "use client";
 
-import { ArrowLeft } from "lucide-react";
-import Link from "next/link";
-import {
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-  type ReactNode,
-} from "react";
+import { useCallback, useEffect, useState } from "react";
 import { CallChat } from "@/components/call/call-chat";
 import { CallFinished, type Finish } from "@/components/call/call-finished";
-import { CallRules, PreCallCheck } from "@/components/call/pre-call-check";
+import { CallLobby } from "@/components/call/call-lobby";
+import {
+  BackLink,
+  ChatButton,
+  ControlButton,
+  Fallback,
+  HangUpButton,
+  MediaToggles,
+  ScreenIcon,
+  Shell,
+  VideoTile,
+} from "@/components/call/call-parts";
+import { RoomCall } from "@/components/call/room-call";
 import { ReportDialog } from "@/components/safety/report-dialog";
 import { Alert } from "@/components/ui/alert";
-import { Button, buttonClassName } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { getCall, type CallInfo } from "@/lib/api/calls";
-import { isApiError } from "@/lib/api/client";
+import { callErrorMessage } from "@/lib/call/call-error";
+import { getGroupCall } from "@/lib/api/group-sessions";
 import { useCall, type CallPhase } from "@/lib/call/use-call";
+import { useLocalMedia } from "@/lib/call/use-local-media";
 import { usePeerReport } from "@/lib/call/use-peer-report";
-import { cn } from "@/lib/cn";
 
 /** After this long without connecting, suggest another network. */
 const SLOW_CONNECT_MS = 20_000;
@@ -42,21 +46,27 @@ type LoadState =
   | { status: "error"; message: string }
   | { status: "ready"; info: CallInfo; loadedAt: number };
 
-export function CallView({ bookingId }: { bookingId: string }) {
+/** With a booking, or with the group session for the mentor who runs it. */
+export function CallView(props: { bookingId: string } | { groupId: string }) {
+  const bookingId = "bookingId" in props ? props.bookingId : null;
+  const id = "bookingId" in props ? props.bookingId : props.groupId;
   const [state, setState] = useState<LoadState>({ status: "loading" });
   const [attempt, setAttempt] = useState(0);
   const reload = useCallback(() => setAttempt((n) => n + 1), []);
 
   useEffect(() => {
     const controller = new AbortController();
-    getCall(bookingId, controller.signal)
+    (bookingId
+      ? getCall(bookingId, controller.signal)
+      : getGroupCall(id, controller.signal)
+    )
       .then((info) => setState({ status: "ready", info, loadedAt: Date.now() }))
       .catch((error: unknown) => {
         if (error instanceof Error && error.name === "AbortError") return;
-        setState({ status: "error", message: loadErrorMessage(error) });
+        setState({ status: "error", message: callErrorMessage(error) });
       });
     return () => controller.abort();
-  }, [bookingId, attempt]);
+  }, [bookingId, id, attempt]);
 
   // Before the call opens, check again when it does.
   const info = state.status === "ready" ? state.info : null;
@@ -122,7 +132,12 @@ function CallSession({
   const [round, setRound] = useState(0);
 
   if (!finished) {
-    return <OpenCall key={round} info={info} onFinished={setFinished} />;
+    // Without a video server, 1:1 calls go browser to browser (ADR-028).
+    return info.room ? (
+      <RoomCall key={round} info={info} onFinished={setFinished} />
+    ) : (
+      <PeerCall key={round} info={info} onFinished={setFinished} />
+    );
   }
 
   return (
@@ -144,7 +159,7 @@ function CallSession({
   );
 }
 
-function OpenCall({
+function PeerCall({
   info,
   onFinished,
 }: {
@@ -177,69 +192,7 @@ function OpenCall({
   }, [call.phase, onFinished]);
 
   if (call.phase === "idle") {
-    return (
-      <Shell title={info.offeringTitle} subtitle={`Con ${info.peerName}`}>
-        <div className="grid gap-5 md:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] md:items-start">
-          <div className="bg-ink relative aspect-video overflow-hidden rounded-2xl">
-            <VideoTile
-              stream={media.stream}
-              muted
-              mirrored
-              hidden={!media.cameraOn}
-            />
-            {!media.cameraOn ? (
-              <p className="absolute inset-0 grid place-items-center text-sm text-white/80">
-                {media.status === "loading"
-                  ? "Activando la cámara…"
-                  : "Cámara apagada"}
-              </p>
-            ) : null}
-            <div className="absolute inset-x-0 bottom-3 flex justify-center gap-2">
-              <MediaToggles media={media} />
-            </div>
-          </div>
-
-          <div className="space-y-4">
-            <p className="text-muted text-sm">
-              Sesión de {timeFormat.format(new Date(info.startsAt))} a{" "}
-              {timeFormat.format(new Date(info.endsAt))}. La llamada es solo
-              entre tú y {info.peerName}; no se graba.
-            </p>
-            {media.error ? <Alert tone="error">{media.error}</Alert> : null}
-            <Button
-              type="button"
-              size="lg"
-              className="w-full"
-              disabled={media.status === "loading"}
-              onClick={call.join}
-            >
-              Unirme a la llamada
-            </Button>
-            {media.hasMic && media.cameraOn ? (
-              <Button
-                type="button"
-                variant="secondary"
-                size="lg"
-                className="w-full"
-                onClick={() => {
-                  media.toggleCamera();
-                  call.join();
-                }}
-              >
-                Entrar solo con audio
-              </Button>
-            ) : null}
-            <PreCallCheck
-              stream={media.stream}
-              micOn={media.micOn}
-              iceServers={info.iceServers}
-            />
-            <CallRules />
-            {info.meetingUrl ? <Fallback url={info.meetingUrl} /> : null}
-          </div>
-        </div>
-      </Shell>
-    );
+    return <CallLobby info={info} media={media} onJoin={call.join} />;
   }
 
   if (
@@ -346,26 +299,7 @@ function OpenCall({
             <ScreenIcon />
           </ControlButton>
         ) : null}
-        <button
-          type="button"
-          onClick={toggleChat}
-          aria-pressed={chatOpen}
-          aria-label={unread > 0 ? `Chat, ${unread} mensajes sin leer` : "Chat"}
-          title="Chat"
-          className={cn(
-            "relative grid size-12 place-items-center rounded-full transition focus-visible:ring-2 focus-visible:ring-white focus-visible:outline-none",
-            chatOpen
-              ? "bg-brand-600 hover:bg-brand-700"
-              : "bg-white/15 hover:bg-white/25",
-          )}
-        >
-          <ChatIcon />
-          {unread > 0 ? (
-            <span className="bg-danger-600 absolute -top-1 -right-1 grid min-w-5 place-items-center rounded-full px-1 text-[11px] font-bold">
-              {unread > 9 ? "9+" : unread}
-            </span>
-          ) : null}
-        </button>
+        <ChatButton open={chatOpen} unread={unread} onClick={toggleChat} />
         <button
           type="button"
           onClick={() => void report.open()}
@@ -374,121 +308,17 @@ function OpenCall({
         >
           Reportar
         </button>
-        <button
-          type="button"
-          onClick={call.leave}
-          className="bg-danger-600 hover:bg-danger-700 min-h-11 rounded-full px-5 py-3 text-sm font-semibold transition focus-visible:ring-2 focus-visible:ring-white focus-visible:outline-none"
-        >
-          Colgar
-        </button>
+        <HangUpButton label="Colgar" onClick={call.leave} />
       </div>
       {report.peer ? (
         <ReportDialog
           person={report.peer}
-          bookingId={info.bookingId}
+          bookingId={info.bookingId ?? undefined}
           onClose={report.close}
         />
       ) : null}
     </div>
   );
-}
-
-interface LocalMedia {
-  stream: MediaStream | null;
-  status: "loading" | "ready" | "unavailable";
-  error: string | null;
-  micOn: boolean;
-  cameraOn: boolean;
-  hasMic: boolean;
-  hasCamera: boolean;
-  toggleMic: () => void;
-  toggleCamera: () => void;
-}
-
-/** Camera and microphone, asked once when the call page opens. */
-function useLocalMedia(): LocalMedia {
-  const [stream, setStream] = useState<MediaStream | null>(null);
-  const [status, setStatus] = useState<LocalMedia["status"]>("loading");
-  const [error, setError] = useState<string | null>(null);
-  const [micOn, setMicOn] = useState(true);
-  const [cameraOn, setCameraOn] = useState(true);
-
-  useEffect(() => {
-    let cancelled = false;
-    let acquired: MediaStream | null = null;
-
-    async function acquire() {
-      if (!navigator.mediaDevices?.getUserMedia) {
-        setStatus("unavailable");
-        setCameraOn(false);
-        setError(
-          "Este navegador no permite videollamadas. Usa Chrome, Edge, Firefox o Safari actualizados.",
-        );
-        return;
-      }
-      try {
-        acquired = await navigator.mediaDevices.getUserMedia({
-          audio: { echoCancellation: true, noiseSuppression: true },
-          video: { width: { ideal: 1280 }, height: { ideal: 720 } },
-        });
-      } catch (first) {
-        // No camera (or it is busy): try with the microphone only.
-        try {
-          acquired = await navigator.mediaDevices.getUserMedia({ audio: true });
-          setError(
-            "No pudimos usar la cámara; entrarás solo con audio. " +
-              mediaErrorHint(first),
-          );
-        } catch (second) {
-          if (!cancelled) {
-            setStatus("unavailable");
-            setCameraOn(false);
-            setMicOn(false);
-            setError(
-              `No pudimos usar la cámara ni el micrófono. ${mediaErrorHint(second)} Igual puedes entrar para ver y escuchar.`,
-            );
-          }
-          return;
-        }
-      }
-      if (cancelled) {
-        acquired.getTracks().forEach((track) => track.stop());
-        return;
-      }
-      setStream(acquired);
-      setCameraOn(acquired.getVideoTracks().length > 0);
-      setStatus("ready");
-    }
-
-    void acquire();
-    return () => {
-      cancelled = true;
-      acquired?.getTracks().forEach((track) => track.stop());
-    };
-  }, []);
-
-  const hasMic = (stream?.getAudioTracks().length ?? 0) > 0;
-  const hasCamera = (stream?.getVideoTracks().length ?? 0) > 0;
-
-  return {
-    stream,
-    status,
-    error,
-    micOn: hasMic && micOn,
-    cameraOn: hasCamera && cameraOn,
-    hasMic,
-    hasCamera,
-    toggleMic: () => {
-      const next = !micOn;
-      stream?.getAudioTracks().forEach((track) => (track.enabled = next));
-      setMicOn(next);
-    },
-    toggleCamera: () => {
-      const next = !cameraOn;
-      stream?.getVideoTracks().forEach((track) => (track.enabled = next));
-      setCameraOn(next);
-    },
-  };
 }
 
 function useSlowConnect(phase: CallPhase): boolean {
@@ -505,165 +335,6 @@ function useSlowConnect(phase: CallPhase): boolean {
   return trying && slow;
 }
 
-function MediaToggles({ media }: { media: LocalMedia }) {
-  return (
-    <>
-      <ControlButton
-        pressed={!media.micOn}
-        disabled={!media.hasMic}
-        label={media.micOn ? "Silenciar micrófono" : "Activar micrófono"}
-        onClick={media.toggleMic}
-      >
-        <MicIcon off={!media.micOn} />
-      </ControlButton>
-      <ControlButton
-        pressed={!media.cameraOn}
-        disabled={!media.hasCamera}
-        label={media.cameraOn ? "Apagar cámara" : "Encender cámara"}
-        onClick={media.toggleCamera}
-      >
-        <CameraIcon off={!media.cameraOn} />
-      </ControlButton>
-    </>
-  );
-}
-
-function ControlButton({
-  pressed,
-  disabled,
-  label,
-  onClick,
-  children,
-}: {
-  pressed: boolean;
-  disabled?: boolean;
-  label: string;
-  onClick: () => void;
-  children: ReactNode;
-}) {
-  return (
-    <button
-      type="button"
-      aria-label={label}
-      aria-pressed={pressed}
-      title={label}
-      disabled={disabled}
-      onClick={onClick}
-      className={cn(
-        "grid size-12 place-items-center rounded-full transition focus-visible:ring-2 focus-visible:ring-white focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40",
-        pressed
-          ? "bg-danger-600 hover:bg-danger-700 text-white"
-          : "bg-white/15 text-white hover:bg-white/25",
-      )}
-    >
-      {children}
-    </button>
-  );
-}
-
-function VideoTile({
-  stream,
-  muted = false,
-  mirrored = false,
-  hidden = false,
-  fit = "cover",
-}: {
-  stream: MediaStream | null;
-  muted?: boolean;
-  mirrored?: boolean;
-  hidden?: boolean;
-  /** `contain` never crops (the other person, a shared screen). */
-  fit?: "cover" | "contain";
-}) {
-  const ref = useRef<HTMLVideoElement>(null);
-  useEffect(() => {
-    if (ref.current && ref.current.srcObject !== stream) {
-      ref.current.srcObject = stream;
-    }
-  }, [stream]);
-
-  return (
-    <video
-      ref={ref}
-      autoPlay
-      playsInline
-      muted={muted}
-      className={cn(
-        "h-full w-full",
-        fit === "cover" ? "object-cover" : "object-contain",
-        mirrored && "-scale-x-100",
-        hidden && "invisible",
-      )}
-    />
-  );
-}
-
-function Shell({
-  title,
-  subtitle,
-  children,
-}: {
-  title?: string;
-  subtitle?: string;
-  children: ReactNode;
-}) {
-  return (
-    <main className="mx-auto max-w-5xl space-y-5 px-5 py-6">
-      <Link
-        href="/dashboard/bookings"
-        className="text-brand-700 hover:bg-brand-50 focus-visible:ring-brand-500 -ml-2 inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2 text-sm font-semibold focus-visible:ring-2 focus-visible:outline-none"
-      >
-        <ArrowLeft aria-hidden="true" className="size-4" /> Mis sesiones
-      </Link>
-      {title ? (
-        <header>
-          <p className="text-brand-700 text-xs font-semibold tracking-wide uppercase">
-            Videollamada
-          </p>
-          <h1 className="text-ink mt-1 text-2xl font-semibold">{title}</h1>
-          {subtitle ? (
-            <p className="text-muted mt-1 text-sm">{subtitle}</p>
-          ) : null}
-        </header>
-      ) : null}
-      {children}
-    </main>
-  );
-}
-
-function BackLink() {
-  return (
-    <Link
-      href="/dashboard/bookings"
-      className={buttonClassName({
-        variant: "secondary",
-        className: "w-fit",
-      })}
-    >
-      Ir a mis sesiones
-    </Link>
-  );
-}
-
-function Fallback({ url, dark = false }: { url: string; dark?: boolean }) {
-  return (
-    <p className={cn("text-sm", dark ? "text-white/80" : "text-muted")}>
-      ¿Problemas con la llamada?{" "}
-      <a
-        href={url}
-        target="_blank"
-        rel="noreferrer"
-        className={cn(
-          "font-semibold underline",
-          dark ? "text-white" : "text-brand-700",
-        )}
-      >
-        Usa el enlace alternativo de la mentora
-      </a>
-    </p>
-  );
-}
-
 function statusText(phase: CallPhase, peerName: string): string | null {
   switch (phase) {
     case "joining":
@@ -677,106 +348,4 @@ function statusText(phase: CallPhase, peerName: string): string | null {
     default:
       return null;
   }
-}
-
-function loadErrorMessage(error: unknown): string {
-  if (isApiError(error)) {
-    switch (error.code) {
-      case "BOOKING_NOT_FOUND":
-      case "BOOKING_FORBIDDEN":
-        return "No encontramos esta llamada o no participas en ella.";
-      case "CALL_UNAVAILABLE":
-        return "Esta reserva no tiene llamada: aún no está confirmada o fue cancelada.";
-      case "NETWORK_ERROR":
-        return "No se pudo conectar con el servidor. Revisa tu conexión.";
-    }
-  }
-  return "No pudimos cargar la llamada. Inténtalo de nuevo.";
-}
-
-function mediaErrorHint(error: unknown): string {
-  const name = error instanceof Error ? error.name : "";
-  if (name === "NotAllowedError") {
-    return "Da permiso a la cámara y al micrófono desde el candado de la barra de direcciones y recarga la página.";
-  }
-  if (name === "NotFoundError") {
-    return "No encontramos el dispositivo.";
-  }
-  if (name === "NotReadableError") {
-    return "Otra aplicación lo está usando; ciérrala y recarga.";
-  }
-  return "";
-}
-
-function MicIcon({ off }: { off: boolean }) {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      className="size-5"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      <rect x="9" y="3" width="6" height="11" rx="3" />
-      <path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
-      {off ? <path d="M4 4l16 16" /> : null}
-    </svg>
-  );
-}
-
-function CameraIcon({ off }: { off: boolean }) {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      className="size-5"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      <rect x="3" y="6" width="13" height="12" rx="2" />
-      <path d="M16 10l5-3v10l-5-3" />
-      {off ? <path d="M3 3l18 18" /> : null}
-    </svg>
-  );
-}
-
-function ScreenIcon() {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      className="size-5"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      <rect x="3" y="4" width="18" height="12" rx="2" />
-      <path d="M8 20h8M12 16v4M9 10l3-3 3 3M12 7v6" />
-    </svg>
-  );
-}
-
-function ChatIcon() {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      className="size-5"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      <path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z" />
-    </svg>
-  );
 }

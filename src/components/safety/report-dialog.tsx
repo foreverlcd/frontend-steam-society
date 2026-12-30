@@ -13,14 +13,25 @@ import {
   type ReportReason,
 } from "@/lib/api/safety";
 
-interface ReportDialogProps {
-  /** Who is being reported or blocked. */
-  person: { id: string; name: string };
-  bookingId?: string;
+/** Who is being reported or blocked. */
+export type ReportTarget =
+  | {
+      person: { id: string; name: string };
+      bookingId?: string;
+      groupSeatId?: undefined;
+    }
+  /** Another participant of a group: can be reported, not blocked. */
+  | {
+      person: { id?: undefined; name: string };
+      bookingId?: undefined;
+      groupSeatId: string;
+    };
+
+type ReportDialogProps = ReportTarget & {
   onClose: () => void;
   /** Called after a block, e.g. to reload the bookings it cancelled. */
   onBlocked?: (cancelledBookings: number) => void;
-}
+};
 
 /**
  * Report and/or block someone. Both are private: the other person is never
@@ -29,6 +40,7 @@ interface ReportDialogProps {
 export function ReportDialog({
   person,
   bookingId,
+  groupSeatId,
   onClose,
   onBlocked,
 }: ReportDialogProps) {
@@ -36,7 +48,7 @@ export function ReportDialog({
   const dialogRef = useRef<HTMLDialogElement>(null);
   const [reason, setReason] = useState<ReportReason | "">("");
   const [details, setDetails] = useState("");
-  const [alsoBlock, setAlsoBlock] = useState(true);
+  const [alsoBlock, setAlsoBlock] = useState(!groupSeatId);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(null);
@@ -58,14 +70,15 @@ export function ReportDialog({
     try {
       if (mode === "report" && reason) {
         await createReport({
-          reportedUserId: person.id,
-          bookingId,
+          ...(groupSeatId === undefined
+            ? { reportedUserId: person.id, bookingId }
+            : { groupSeatId }),
           reason,
           details: details.trim() || undefined,
         });
       }
       let cancelled = 0;
-      if (mode === "block" || alsoBlock) {
+      if (person.id !== undefined && (mode === "block" || alsoBlock)) {
         const result = await blockUser(person.id);
         cancelled = result.cancelledBookings;
         onBlocked?.(cancelled);
@@ -102,7 +115,8 @@ export function ReportDialog({
       <div className="space-y-4 p-5">
         <div>
           <h2 id={titleId} className="text-lg font-semibold">
-            Reportar o bloquear a {person.name}
+            {person.id === undefined ? "Reportar" : "Reportar o bloquear"} a{" "}
+            {person.name}
           </h2>
           <p className="text-muted mt-1 text-sm">
             Es privado: {person.name} no sabrá que lo hiciste.
@@ -162,18 +176,20 @@ export function ReportDialog({
               />
             </div>
 
-            <label className="flex items-start gap-2 text-sm">
-              <input
-                type="checkbox"
-                className="mt-1"
-                checked={alsoBlock}
-                onChange={(event) => setAlsoBlock(event.target.checked)}
-              />
-              <span>
-                Bloquear también a {person.name}: se cancelan sus reservas
-                abiertas contigo y no podrán volver a reservar entre ustedes.
-              </span>
-            </label>
+            {person.id === undefined ? null : (
+              <label className="flex items-start gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  className="mt-1"
+                  checked={alsoBlock}
+                  onChange={(event) => setAlsoBlock(event.target.checked)}
+                />
+                <span>
+                  Bloquear también a {person.name}: se cancelan sus reservas
+                  abiertas contigo y no podrán volver a reservar entre ustedes.
+                </span>
+              </label>
+            )}
 
             {error ? <Alert tone="error">{error}</Alert> : null}
 
@@ -185,14 +201,16 @@ export function ReportDialog({
               >
                 Enviar reporte
               </Button>
-              <Button
-                type="button"
-                variant="secondary"
-                disabled={busy}
-                onClick={() => void submit("block")}
-              >
-                Solo bloquear
-              </Button>
+              {person.id === undefined ? null : (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  disabled={busy}
+                  onClick={() => void submit("block")}
+                >
+                  Solo bloquear
+                </Button>
+              )}
               <Button
                 type="button"
                 variant="ghost"
