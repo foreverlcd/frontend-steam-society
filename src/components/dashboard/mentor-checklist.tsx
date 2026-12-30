@@ -29,7 +29,7 @@ type Status = "loading" | "ready" | "error";
 const REVIEW_DESCRIPTIONS: Record<MentorProfile["status"], string> = {
   draft: "Lo revisamos antes de mostrarlo a las chicas.",
   pending_review:
-    "Ya lo tenemos y lo estamos revisando. No tienes que hacer nada más por ahora: entra de vez en cuando para ver si ya está aprobado.",
+    "Ya lo tenemos y lo estamos revisando. No tienes que hacer nada más por ahora: te avisaremos por correo.",
   approved: "Aprobado.",
   rejected: "Haz los cambios que te pedimos y vuelve a enviarlo.",
   suspended: "Tu perfil está suspendido. Escríbenos desde Ayuda.",
