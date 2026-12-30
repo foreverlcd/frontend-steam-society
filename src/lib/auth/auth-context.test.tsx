@@ -32,10 +32,7 @@ describe("refresh", () => {
         <Probe />
       </AuthProvider>,
     );
-    // The first render is slow when the whole suite runs at once.
-    await screen.findByText("authenticated ana@example.com", undefined, {
-      timeout: 5_000,
-    });
+    await screen.findByText("authenticated ana@example.com");
   });
 
   it("keeps the session when the network fails", async () => {

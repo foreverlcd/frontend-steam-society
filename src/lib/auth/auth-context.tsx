@@ -5,6 +5,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -60,7 +61,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const userRef = useRef<AuthUser | null>(null);
   const refreshController = useRef<AbortController | null>(null);
 
-  useEffect(() => {
+  // With the screen, not after it: a refresh failing in between would see
+  // nobody signed in and close the session on screen.
+  useLayoutEffect(() => {
     userRef.current = user;
   }, [user]);
 
