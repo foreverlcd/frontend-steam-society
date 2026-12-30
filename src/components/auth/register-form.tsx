@@ -55,11 +55,17 @@ const STEP_TITLES: Record<Step, string> = {
 };
 
 export function RegisterForm() {
-  const { register } = useAuth();
   // `/register?role=mentor` already answers the first question.
   const askedRole = useSearchParams().get("role");
   const knownRole: PublicRole | null =
     askedRole === "mentor" || askedRole === "mentee" ? askedRole : null;
+
+  // Next may keep this page alive: another link must start the form again.
+  return <RegisterSteps key={knownRole ?? "ask"} knownRole={knownRole} />;
+}
+
+function RegisterSteps({ knownRole }: { knownRole: PublicRole | null }) {
+  const { register } = useAuth();
   const [role, setRole] = useState<PublicRole>(knownRole ?? "mentee");
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
@@ -212,6 +218,11 @@ export function RegisterForm() {
       >
         {STEP_TITLES[step]}
       </h1>
+      {step === 2 ? (
+        <p className="text-muted text-base">
+          Vamos a crear tu cuenta gratis. Son dos pasos cortos.
+        </p>
+      ) : null}
     </div>
   );
 
@@ -359,8 +370,8 @@ export function RegisterForm() {
       </Button>
       <p className="text-muted text-center text-sm">
         {role === "mentee"
-          ? "Después te haremos unas preguntas cortas para encontrar a tu mentora."
-          : "Después te haremos unas preguntas cortas para armar tu perfil."}
+          ? "Después te haremos unas 8 preguntas cortas para encontrar a tu mentora."
+          : "Después te haremos unas 10 preguntas cortas para armar tu perfil."}
       </p>
     </form>
   );

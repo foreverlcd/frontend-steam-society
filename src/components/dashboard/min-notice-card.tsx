@@ -65,6 +65,7 @@ export function MinNoticeCard() {
   }, [refresh]);
 
   async function handleChange(next: number) {
+    const previous = hours;
     setHours(next);
     setSaving(true);
     setSaved(false);
@@ -78,6 +79,8 @@ export function MinNoticeCard() {
         void refresh();
       }
 
+      // Show what is really saved.
+      setHours(previous);
       setError(`No se guardó. ${getErrorMessage(caught)}`);
     } finally {
       setSaving(false);

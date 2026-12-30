@@ -218,6 +218,15 @@ export function BookingsView() {
     chosenTab ??
     (role === "mentor" && groups.pending.length > 0 ? "pending" : "upcoming");
   const shown = groups[tab];
+  const counts: Record<BookingGroup, number> = {
+    pending: groups.pending.length,
+    upcoming: groups.upcoming.length,
+    // Only what the mentor still has to close.
+    past:
+      role === "mentor"
+        ? groups.past.filter(({ status }) => status === "confirmed").length
+        : 0,
+  };
 
   function handleRetry() {
     setStatus("loading");
@@ -394,9 +403,7 @@ export function BookingsView() {
             )}
           >
             {label}
-            {key !== "past" && groups[key].length > 0
-              ? ` (${groups[key].length})`
-              : ""}
+            {counts[key] > 0 ? ` (${counts[key]})` : ""}
           </button>
         ))}
       </div>

@@ -71,6 +71,26 @@ describe("AvailabilityView", () => {
     });
   });
 
+  it("joins overlapping hours of the same day", async () => {
+    mocks.getAvailability.mockResolvedValue({
+      timezone: "America/Lima",
+      rules: [
+        rule("a", 2),
+        { ...rule("b", 2), startTime: "21:00", endTime: "22:00" },
+      ],
+    });
+    render(<AvailabilityView />);
+
+    fireEvent.change((await screen.findAllByLabelText("Martes: Desde"))[1], {
+      target: { value: "20:00" },
+    });
+    await waitFor(() => expect(sentRules()).toHaveLength(1));
+    expect(sentRules()[0]).toMatchObject({
+      startTime: "19:00",
+      endTime: "22:00",
+    });
+  });
+
   it("says a change was not saved and tries again", async () => {
     mocks.replaceAvailability.mockRejectedValueOnce(new Error("boom"));
     render(<AvailabilityView />);

@@ -78,7 +78,9 @@ function OnboardingFlow({
       <MentorSteps
         returning={returning}
         onBack={() => setAsking(true)}
-        summary={<Answers data={data} setData={setData} />}
+        summary={(back) => (
+          <Answers data={data} setData={setData} onBack={back} />
+        )}
       />
     );
   }
@@ -218,7 +220,7 @@ function MentorSteps({
 }: {
   returning: boolean;
   onBack: () => void;
-  summary: React.ReactNode;
+  summary: (onBack?: () => void) => React.ReactNode;
 }) {
   const [profile, setProfile] = useState<MentorProfile | null>(null);
   const [status, setStatus] = useState<"loading" | "ready" | "error">(
@@ -255,7 +257,7 @@ function MentorSteps({
     );
   }
 
-  if (reviewing) return summary;
+  if (reviewing) return summary(() => setReviewing(false));
 
   const canSubmit =
     !profile || profile.status === "draft" || profile.status === "rejected";
@@ -303,16 +305,18 @@ function MentorSteps({
     );
   }
 
-  return summary;
+  return summary();
 }
 
 /** Everything answered so far; tap a line to change it. */
 function Answers({
   data,
   setData,
+  onBack,
 }: {
   data: OnboardingData;
   setData: (data: OnboardingData) => void;
+  onBack?: () => void;
 }) {
   const [answers, setAnswers] = useState<Record<string, unknown>>(data.answers);
   const screens = askedScreens(data, answers, { editing: true });
@@ -353,7 +357,7 @@ function Answers({
   }
 
   return (
-    <FlowShell exit={<CloseLink />}>
+    <FlowShell onBack={onBack} exit={<CloseLink />}>
       <FlowTitle
         title="Tus respuestas"
         description="Toca la que quieras cambiar."

@@ -27,7 +27,10 @@ export function timezoneOptions(current: string) {
 
 /** Where this person seems to be, only when it is a zone we offer. */
 export function guessTimezone(fallback: string): string {
-  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const found = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  // Some browsers still report the old name.
+  const zone =
+    found === "America/Buenos_Aires" ? "America/Argentina/Buenos_Aires" : found;
 
   return TIMEZONES.some(({ value }) => value === zone) ? zone : fallback;
 }

@@ -38,7 +38,7 @@ describe("MinNoticeCard", () => {
     expect(mocks.updateProfile).toHaveBeenCalledWith({ minNoticeHours: 2 });
   });
 
-  it("keeps the choice and shows an error when saving fails", async () => {
+  it("goes back to the saved value and shows an error when saving fails", async () => {
     mocks.updateProfile.mockRejectedValue(new Error("boom"));
     render(<MinNoticeCard />);
 
@@ -46,7 +46,7 @@ describe("MinNoticeCard", () => {
     fireEvent.change(select, { target: { value: "2" } });
 
     expect(await screen.findByRole("alert")).toBeInTheDocument();
-    expect(select).toHaveValue("2");
+    expect(select).toHaveValue("24");
     expect(screen.queryByText("✓ Guardado.")).toBeNull();
   });
 

@@ -126,15 +126,12 @@ export default function HomePage() {
                   Quiero ser mentora
                 </Link>
               </div>
-              <p className="text-muted mt-4 text-sm">
-                Registro gratuito ·{" "}
-                <Link
-                  href="/mentors"
-                  className="text-ink font-medium underline"
-                >
-                  Mira las mentoras sin crear cuenta
-                </Link>
-              </p>
+              <Link
+                href="/mentors"
+                className="text-ink mt-3 inline-flex min-h-11 items-center text-base font-semibold underline"
+              >
+                Ver mentoras sin crear cuenta
+              </Link>
             </div>
 
             <HeroVisual />

@@ -7,10 +7,11 @@ const mocks = vi.hoisted(() => ({
   refresh: vi.fn(),
   getOnboarding: vi.fn(),
   updateOnboarding: vi.fn(),
+  user: { email: "ana@example.com", emailVerified: true },
 }));
 
 vi.mock("@/lib/auth/auth-context", () => ({
-  useAuth: () => ({ refresh: mocks.refresh }),
+  useAuth: () => ({ refresh: mocks.refresh, user: mocks.user }),
 }));
 
 vi.mock("next/navigation", () => ({
@@ -87,6 +88,25 @@ describe("OnboardingView", () => {
         name: /Ya buscamos mentoras para ti/,
       }),
     ).toBeInTheDocument();
+  });
+
+  it("asks to confirm the e-mail at the end, or later", async () => {
+    mocks.user.emailVerified = false;
+    mocks.getOnboarding.mockResolvedValue(initialData);
+    mocks.updateOnboarding.mockResolvedValue(completedData);
+    render(<OnboardingView />);
+
+    fireEvent.change(await screen.findByLabelText("¿Dónde vives?"), {
+      target: { value: "Lima" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
+
+    expect(await screen.findByText(/confirma tu correo/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Hacerlo después" }));
+    expect(
+      screen.getByRole("link", { name: "Ver mis mentoras" }),
+    ).toBeInTheDocument();
+    mocks.user.emailVerified = true;
   });
 
   it("lets a mentee go on without choosing an area", async () => {

@@ -26,6 +26,35 @@ interface DraftRule extends AvailabilityRuleInput {
 }
 
 const LAST_START = "22:00";
+function dayLabel(weekday?: Weekday): string {
+  return WEEKDAYS.find(({ value }) => value === weekday)?.label ?? "";
+}
+
+/** Joins hours of the same day that overlap: 5-8 and 7-9 become 5-9. */
+function joinOverlaps(rules: DraftRule[]): DraftRule[] {
+  const joined: DraftRule[] = [];
+
+  for (const rule of [...rules].sort((a, b) =>
+    a.startTime.localeCompare(b.startTime),
+  )) {
+    const index = joined.findIndex(
+      (other) =>
+        other.weekday === rule.weekday &&
+        rule.startTime < other.endTime &&
+        (other.validFrom ?? null) === (rule.validFrom ?? null) &&
+        (other.validTo ?? null) === (rule.validTo ?? null),
+    );
+
+    if (index === -1) {
+      joined.push(rule);
+    } else if (rule.endTime > joined[index].endTime) {
+      joined[index] = { ...joined[index], endTime: rule.endTime };
+    }
+  }
+
+  return joined.sort((a, b) => a.weekday - b.weekday);
+}
+
 /** The week at a glance. Every change saves itself, so nothing gets lost. */
 export function AvailabilityView() {
   const { refresh } = useAuth();
@@ -36,6 +65,7 @@ export function AvailabilityView() {
   const [timezone, setTimezone] = useState(DEFAULT_TIMEZONE);
   const [rules, setRules] = useState<DraftRule[]>([]);
   const [saveState, setSaveState] = useState<SaveState>("idle");
+  const [savedWhat, setSavedWhat] = useState("");
   // Saving replaces the whole week: send changes one after another, in order.
   const queue = useRef<Promise<void>>(Promise.resolve());
   const latestSave = useRef(0);
@@ -83,7 +113,10 @@ export function AvailabilityView() {
     };
   }, [refresh]);
 
-  function save(next: DraftRule[]) {
+  /** `what` names the change, so each one is noticed. */
+  function save(changed: DraftRule[], what: string) {
+    setSavedWhat(what);
+    const next = joinOverlaps(changed);
     setRules(next);
     setSaveState("saving");
     setError(null);
@@ -136,7 +169,10 @@ export function AvailabilityView() {
         weekday,
         rules.filter((rule) => rule.weekday === weekday),
       );
-      save(rules.filter((rule) => rule.weekday !== weekday));
+      save(
+        rules.filter((rule) => rule.weekday !== weekday),
+        dayLabel(weekday),
+      );
       return;
     }
 
@@ -151,7 +187,7 @@ export function AvailabilityView() {
             rules[0]?.endTime ?? "21:00",
           ),
         ];
-    save([...rules, ...added]);
+    save([...rules, ...added], dayLabel(weekday));
   }
 
   function changeHours(
@@ -168,6 +204,7 @@ export function AvailabilityView() {
           ? { ...next, endTime: shiftTime(next.startTime, 60) }
           : { ...next, startTime: shiftTime(next.endTime, -60) };
       }),
+      dayLabel(rules.find((rule) => rule.key === key)?.weekday),
     );
   }
 
@@ -207,7 +244,7 @@ export function AvailabilityView() {
                 ? "Guardando…"
                 : saveState === "saved"
                   ? rules.length > 0
-                    ? "✓ Guardado. Ya se ve en tu perfil."
+                    ? `✓ Guardado: ${savedWhat.toLowerCase()}. Ya se ve en tu perfil.`
                     : "✓ Guardado. Sin días marcados, nadie puede pedirte una sesión."
                   : ""}
             </p>
@@ -216,7 +253,7 @@ export function AvailabilityView() {
                 No se guardó. {error}{" "}
                 <button
                   type="button"
-                  onClick={() => save(rules)}
+                  onClick={() => save(rules, savedWhat)}
                   className="min-h-11 font-semibold underline"
                 >
                   Intentar otra vez
@@ -278,7 +315,10 @@ export function AvailabilityView() {
                           size="sm"
                           className="mt-1 min-h-11"
                           onClick={() =>
-                            save(rules.filter(({ key }) => key !== rule.key))
+                            save(
+                              rules.filter(({ key }) => key !== rule.key),
+                              label,
+                            )
                           }
                         >
                           Quitar esta hora
@@ -291,10 +331,13 @@ export function AvailabilityView() {
                     <button
                       type="button"
                       onClick={() =>
-                        save([
-                          ...rules,
-                          newRule(value, lastEnd, shiftTime(lastEnd, 60)),
-                        ])
+                        save(
+                          [
+                            ...rules,
+                            newRule(value, lastEnd, shiftTime(lastEnd, 60)),
+                          ],
+                          label,
+                        )
                       }
                       className="text-brand-700 focus-visible:ring-brand-500 ml-9 min-h-11 rounded-lg text-sm font-semibold focus-visible:ring-2 focus-visible:outline-none"
                     >
@@ -313,7 +356,10 @@ export function AvailabilityView() {
             onChange={(next) => {
               setTimezone(next);
               if (rules.length > 0) {
-                save(rules.map((rule) => ({ ...rule, timezone: next })));
+                save(
+                  rules.map((rule) => ({ ...rule, timezone: next })),
+                  "País",
+                );
               }
             }}
           />

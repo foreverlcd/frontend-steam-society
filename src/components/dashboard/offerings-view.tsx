@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { ScheduleTabs } from "@/components/dashboard/schedule-tabs";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -46,6 +46,7 @@ export function OfferingsView() {
   const [error, setError] = useState<string | null>(null);
   const [form, setForm] = useState<OfferingForm>(EMPTY_FORM);
   const [editing, setEditing] = useState<Offering | null>(null);
+  const formRef = useRef<HTMLFormElement>(null);
   const [creating, setCreating] = useState(false);
   const [hiding, setHiding] = useState<Offering | null>(null);
   const [saving, setSaving] = useState(false);
@@ -81,6 +82,11 @@ export function OfferingsView() {
 
     return () => controller.abort();
   }, [refresh]);
+
+  // The form opens below the list: take the person there.
+  useEffect(() => {
+    if (editing || creating) formRef.current?.querySelector("input")?.focus();
+  }, [editing, creating]);
 
   async function reload() {
     setStatus("loading");
@@ -290,7 +296,11 @@ export function OfferingsView() {
               {editing ? "Editar charla" : "Nueva charla"}
             </h2>
 
-            <form onSubmit={handleSubmit} className="mt-4 space-y-4">
+            <form
+              ref={formRef}
+              onSubmit={handleSubmit}
+              className="mt-4 space-y-4"
+            >
               <div className="space-y-1.5">
                 <label
                   htmlFor="offering-title"
