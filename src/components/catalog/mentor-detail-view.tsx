@@ -71,6 +71,15 @@ function groupSlotsByDay(slots: Slot[]): Array<[string, Slot[]]> {
   return [...groups.entries()];
 }
 
+const MESSAGE_MAX_LENGTH = 2000;
+
+const MESSAGE_IDEAS = [
+  "¿Cómo es un día normal en tu trabajo?",
+  "¿Qué me recomiendas estudiar para llegar a tu área?",
+  "Me gustaría que revisemos juntas un proyecto o tarea.",
+  "¿Qué te habría gustado saber cuando empezaste?",
+];
+
 export function MentorDetailView({ mentorId }: { mentorId: string }) {
   const { user, refresh } = useAuth();
   const today = useMemo(() => new Date(), []);
@@ -576,12 +585,39 @@ export function MentorDetailView({ mentorId }: { mentorId: string }) {
                   <textarea
                     id="booking-message"
                     value={message}
-                    maxLength={2000}
+                    maxLength={MESSAGE_MAX_LENGTH}
                     rows={4}
                     onChange={(event) => setMessage(event.target.value)}
                     className="border-line text-ink placeholder:text-muted/70 focus:border-brand-500 focus:ring-brand-500/10 w-full rounded-xl border bg-white px-3.5 py-2.5 text-sm shadow-sm transition outline-none focus:ring-4"
                     placeholder="Cuéntale qué te gustaría trabajar en la sesión."
                   />
+                  <p id="booking-ideas" className="text-muted text-xs">
+                    ¿No sabes qué escribir? Toca una idea para agregarla:
+                  </p>
+                  <div
+                    role="group"
+                    aria-labelledby="booking-ideas"
+                    className="flex flex-wrap gap-2"
+                  >
+                    {MESSAGE_IDEAS.map((idea) => (
+                      <button
+                        key={idea}
+                        type="button"
+                        disabled={message.includes(idea)}
+                        onClick={() =>
+                          setMessage((current) =>
+                            [current.trim(), idea]
+                              .filter(Boolean)
+                              .join("\n")
+                              .slice(0, MESSAGE_MAX_LENGTH),
+                          )
+                        }
+                        className="border-line text-ink hover:border-brand-300 hover:bg-brand-50 focus-visible:ring-brand-500 min-h-11 rounded-xl border bg-white px-3 py-2 text-left text-xs transition focus-visible:ring-2 focus-visible:outline-none disabled:opacity-50"
+                      >
+                        {idea}
+                      </button>
+                    ))}
+                  </div>
                 </div>
 
                 {bookingError ? (

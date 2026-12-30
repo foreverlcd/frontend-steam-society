@@ -138,4 +138,58 @@ describe("CallView", () => {
     mocks.phase = "idle";
     vi.unstubAllGlobals();
   });
+
+  it("shows the rules and warns when the network check cannot run", async () => {
+    vi.stubGlobal("navigator", {
+      ...navigator,
+      mediaDevices: { getUserMedia: vi.fn(() => new Promise(() => {})) },
+    });
+    mocks.getCall.mockResolvedValue(callInfo({ open: true }));
+
+    render(<CallView bookingId="b1" />);
+
+    expect(await screen.findByText(/No compartas tu teléfono/)).toBeVisible();
+    // jsdom has no WebRTC, like an unsupported browser.
+    expect(
+      await screen.findByText(/No pudimos probar tu red/),
+    ).toBeInTheDocument();
+    vi.unstubAllGlobals();
+  });
+
+  it.each([
+    ["mentee", true],
+    ["mentor", false],
+  ])("after leaving, a %s can report (rebook: %s)", async (role, rebook) => {
+    mocks.phase = "ended";
+    vi.stubGlobal("navigator", {
+      ...navigator,
+      mediaDevices: { getUserMedia: vi.fn(() => new Promise(() => {})) },
+    });
+    mocks.getBooking.mockResolvedValue({
+      mentor: { id: "mentor-1" },
+      mentee: { id: "mentee-1" },
+    });
+    mocks.getCall.mockResolvedValue(callInfo({ open: true, role }));
+
+    render(<CallView bookingId="b1" />);
+
+    expect(
+      await screen.findByRole("button", { name: "Volver a entrar" }),
+    ).toBeInTheDocument();
+    if (rebook) {
+      expect(
+        await screen.findByRole("link", { name: "Reservar otra sesión" }),
+      ).toHaveAttribute("href", "/mentors/mentor-1");
+    } else {
+      expect(
+        screen.queryByRole("link", { name: "Reservar otra sesión" }),
+      ).not.toBeInTheDocument();
+    }
+    fireEvent.click(screen.getByRole("button", { name: "Reportar" }));
+    expect((await screen.findByTestId("report")).textContent).toContain(
+      rebook ? "mentor-1" : "mentee-1",
+    );
+    mocks.phase = "idle";
+    vi.unstubAllGlobals();
+  });
 });

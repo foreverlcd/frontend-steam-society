@@ -144,6 +144,20 @@ describe("MentorDetailView", () => {
     );
   });
 
+  it("adds a suggested question to the message without losing the text", async () => {
+    render(<MentorDetailView mentorId="mentor-1" />);
+
+    const field = await screen.findByLabelText(
+      "Mensaje para la mentora (opcional)",
+    );
+    fireEvent.change(field, { target: { value: "Hola." } });
+    const idea = screen.getByRole("button", { name: /un día normal/ });
+    fireEvent.click(idea);
+
+    expect(field).toHaveValue("Hola.\n¿Cómo es un día normal en tu trabajo?");
+    expect(idea).toBeDisabled();
+  });
+
   it("asks for a mentee profile before booking", async () => {
     mocks.getProfile.mockResolvedValue({ role: "mentee", profile: null });
 
