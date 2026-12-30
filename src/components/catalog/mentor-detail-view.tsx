@@ -77,6 +77,7 @@ function groupSlotsByDay(slots: Slot[]): Array<[string, Slot[]]> {
 const MESSAGE_MAX_LENGTH = 2000;
 
 const MESSAGE_IDEAS = [
+  "Todavía no sé qué estudiar y quiero ideas.",
   "¿Cómo es un día normal en tu trabajo?",
   "¿Qué me recomiendas estudiar para llegar a tu área?",
   "Me gustaría que revisemos juntas un proyecto o tarea.",
@@ -343,8 +344,9 @@ export function MentorDetailView({ mentorId }: { mentorId: string }) {
           </span>
         </p>
         <p className="text-muted mt-4 text-base leading-7">
-          Ahora la mentora debe aceptarla. Lo verás en Sesiones, y ahí mismo
-          aparecerá el botón para entrar a la videollamada.
+          Ahora la mentora debe aceptarla. Te avisaremos por correo cuando
+          responda. También lo verás en Sesiones, donde aparecerá el botón para
+          entrar a la videollamada.
         </p>
         <BookingTimeline
           status={booking.status}
@@ -364,7 +366,8 @@ export function MentorDetailView({ mentorId }: { mentorId: string }) {
   const canBook =
     user?.role === "mentee" && profileStatus === "ready" && menteeProfile;
   const groups = groupSlotsByDay(slots);
-  const onlyOffering = mentor.offerings.length === 1;
+  const onlyOffering =
+    mentor.offerings.length === 1 && isBookable(mentor.offerings[0]);
   const choosingSlot = !selectedSlot;
 
   return (

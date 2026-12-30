@@ -10,6 +10,8 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("@/lib/api/scheduling", () => mocks);
+const auth = vi.hoisted(() => ({ refresh: vi.fn() }));
+vi.mock("@/lib/auth/auth-context", () => ({ useAuth: () => auth }));
 
 describe("ScheduleSetup", () => {
   beforeEach(() => {

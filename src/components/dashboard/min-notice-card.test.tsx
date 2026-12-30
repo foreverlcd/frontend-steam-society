@@ -30,15 +30,11 @@ describe("MinNoticeCard", () => {
     mocks.updateProfile.mockResolvedValue({});
     render(<MinNoticeCard />);
 
-    const select = await screen.findByLabelText(/Anticipación mínima/);
+    const select = await screen.findByLabelText(/deben avisarte/);
     expect(select).toHaveValue("24");
     fireEvent.change(select, { target: { value: "2" } });
-    expect(mocks.updateProfile).not.toHaveBeenCalled();
-    fireEvent.click(
-      screen.getByRole("button", { name: "Guardar anticipación" }),
-    );
 
-    expect(await screen.findByText("Anticipación guardada.")).toBeVisible();
+    expect(await screen.findByText("✓ Guardado.")).toBeVisible();
     expect(mocks.updateProfile).toHaveBeenCalledWith({ minNoticeHours: 2 });
   });
 
@@ -46,16 +42,12 @@ describe("MinNoticeCard", () => {
     mocks.updateProfile.mockRejectedValue(new Error("boom"));
     render(<MinNoticeCard />);
 
-    const select = await screen.findByLabelText(/Anticipación mínima/);
+    const select = await screen.findByLabelText(/deben avisarte/);
     fireEvent.change(select, { target: { value: "2" } });
-    expect(mocks.updateProfile).not.toHaveBeenCalled();
-    fireEvent.click(
-      screen.getByRole("button", { name: "Guardar anticipación" }),
-    );
 
     expect(await screen.findByRole("alert")).toBeInTheDocument();
     expect(select).toHaveValue("2");
-    expect(screen.queryByText("Anticipación guardada.")).toBeNull();
+    expect(screen.queryByText("✓ Guardado.")).toBeNull();
   });
 
   it("keeps a stored value that is not in the list", async () => {
@@ -65,8 +57,6 @@ describe("MinNoticeCard", () => {
     });
     render(<MinNoticeCard />);
 
-    expect(await screen.findByLabelText(/Anticipación mínima/)).toHaveValue(
-      "5",
-    );
+    expect(await screen.findByLabelText(/deben avisarte/)).toHaveValue("5");
   });
 });

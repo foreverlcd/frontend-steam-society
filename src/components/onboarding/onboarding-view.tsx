@@ -3,6 +3,7 @@
 import { ChevronRight } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { ConfirmEmailActions } from "@/components/auth/confirm-email-actions";
 import { FlowShell, FlowTitle } from "@/components/layout/flow-shell";
 import { LogoutButton } from "@/components/layout/logout-button";
 import {
@@ -14,7 +15,9 @@ import { Alert } from "@/components/ui/alert";
 import { Button, buttonClassName } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import type { OnboardingData } from "@/lib/api/onboarding";
+import { isUnauthorized } from "@/lib/api/errors";
 import { getProfile, type MentorProfile } from "@/lib/api/profiles";
+import { useAuth } from "@/lib/auth/auth-context";
 import { PRIMARY_AREA_CODE, SUBAREA_CODE } from "@/lib/onboarding/answers";
 import {
   buildScreens,
@@ -57,6 +60,8 @@ function OnboardingFlow({
   // back later leads to the list of answers.
   const [returning] = useState(data.completion.complete);
   const [asking, setAsking] = useState(!data.completion.complete);
+  const { user } = useAuth();
+  const [skippedEmail, setSkippedEmail] = useState(false);
 
   if (asking) {
     return (
@@ -78,9 +83,32 @@ function OnboardingFlow({
     );
   }
 
-  return returning ? (
-    <Answers data={data} setData={setData} />
-  ) : (
+  if (returning) return <Answers data={data} setData={setData} />;
+
+  if (user?.emailVerified === false && !skippedEmail) {
+    return (
+      <FlowShell
+        exit={
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={() => setSkippedEmail(true)}
+          >
+            Hacerlo después
+          </Button>
+        }
+      >
+        <FlowTitle
+          title="Último paso: confirma tu correo"
+          description={`Te enviamos un mensaje a ${user.email}. Ábrelo, toca el enlace y vuelve aquí. Lo necesitas para pedir una sesión.`}
+        />
+        <ConfirmEmailActions />
+      </FlowShell>
+    );
+  }
+
+  return (
     <FlowShell>
       <FlowTitle
         title="¡Listo! Ya buscamos mentoras para ti"
@@ -127,6 +155,9 @@ function Questions({
       : firstPendingScreen(screens, data.completion.missing),
   );
   const screen = screens[index];
+  // Count the topics from the start, so the total does not grow on the way.
+  const areaIndex = screens.findIndex(({ key }) => key === PRIMARY_AREA_CODE);
+  const total = index <= areaIndex ? buildScreens(data).length : screens.length;
 
   function handleSaved(next: OnboardingData, sent: Record<string, unknown>) {
     const screens = askedScreens(next, sent);
@@ -149,10 +180,17 @@ function Questions({
 
   return (
     <FlowShell
-      progress={{ value: index + 1, max: screens.length }}
+      progress={{ value: index + 1, max: total }}
       onBack={index > 0 ? () => setIndex(index - 1) : undefined}
-      exit={<LogoutButton label="Seguir después" />}
+      exit={<LogoutButton label="Salir y seguir después" />}
     >
+      {index === 0 ? (
+        <p className="bg-brand-50 text-brand-800 mb-6 rounded-xl px-4 py-3 text-base">
+          {data.role === "mentor"
+            ? "¡Tu cuenta está lista! Ahora cuéntanos de ti con unas preguntas cortas."
+            : "¡Tu cuenta está lista! Responde unas preguntas cortas y te mostraremos mentoras."}
+        </p>
+      ) : null}
       <QuestionScreen
         key={screen.key}
         data={data}
@@ -187,6 +225,8 @@ function MentorSteps({
     "loading",
   );
   const [editing, setEditing] = useState(false);
+  const [reviewing, setReviewing] = useState(false);
+  const { refresh } = useAuth();
 
   useEffect(() => {
     const controller = new AbortController();
@@ -196,11 +236,13 @@ function MentorSteps({
         setProfile(response.profile as MentorProfile | null);
         setStatus("ready");
       })
-      .catch(() => {
-        if (!controller.signal.aborted) setStatus("error");
+      .catch((caught: unknown) => {
+        if (controller.signal.aborted) return;
+        if (isUnauthorized(caught)) void refresh();
+        else setStatus("error");
       });
     return () => controller.abort();
-  }, []);
+  }, [refresh]);
 
   if (status === "loading") return <FlowLoading />;
   if (status === "error") {
@@ -212,6 +254,8 @@ function MentorSteps({
       </FlowShell>
     );
   }
+
+  if (reviewing) return summary;
 
   const canSubmit =
     !profile || profile.status === "draft" || profile.status === "rejected";
@@ -233,7 +277,11 @@ function MentorSteps({
   if (profile && canSubmit) {
     return (
       <FlowShell onBack={() => setEditing(true)} exit={<CloseLink />}>
-        <MentorSubmit profile={profile} onSubmitted={setProfile} />
+        <MentorSubmit
+          profile={profile}
+          onSubmitted={setProfile}
+          onReview={() => setReviewing(true)}
+        />
       </FlowShell>
     );
   }

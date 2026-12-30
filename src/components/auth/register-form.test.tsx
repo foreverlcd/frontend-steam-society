@@ -139,7 +139,7 @@ describe("RegisterForm consent", () => {
         <RegisterForm />
       </AuthProvider>,
     );
-    expect(screen.getByText("Paso 2 de 3")).toBeTruthy();
+    expect(screen.getByText("Paso 1 de 2")).toBeTruthy();
     typeBirthDate("1980-05-09");
     fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
     for (const [label, value] of [

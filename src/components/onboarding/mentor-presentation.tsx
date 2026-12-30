@@ -7,7 +7,7 @@ import { FlowActions, FlowTitle } from "@/components/layout/flow-shell";
 import { Alert } from "@/components/ui/alert";
 import { Button, buttonClassName } from "@/components/ui/button";
 import { TextField } from "@/components/ui/text-field";
-import { getErrorMessage } from "@/lib/api/errors";
+import { getErrorMessage, isUnauthorized } from "@/lib/api/errors";
 import {
   submitMentorProfile,
   updateProfile,
@@ -23,6 +23,7 @@ export function MentorPresentation({
   profile: MentorProfile | null;
   onSaved: (profile: MentorProfile) => void;
 }) {
+  const { refresh } = useAuth();
   const [headline, setHeadline] = useState(profile?.headline ?? "");
   const [bio, setBio] = useState(profile?.bio ?? "");
   const [error, setError] = useState<string | null>(null);
@@ -46,6 +47,7 @@ export function MentorPresentation({
       });
       onSaved(response.profile as MentorProfile);
     } catch (caught) {
+      if (isUnauthorized(caught)) void refresh();
       setError(getErrorMessage(caught));
     } finally {
       setSaving(false);
@@ -97,11 +99,13 @@ export function MentorPresentation({
 export function MentorSubmit({
   profile,
   onSubmitted,
+  onReview,
 }: {
   profile: MentorProfile;
   onSubmitted: (profile: MentorProfile) => void;
+  onReview: () => void;
 }) {
-  const { user } = useAuth();
+  const { user, refresh } = useAuth();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const verified = user?.emailVerified === true;
@@ -112,6 +116,7 @@ export function MentorSubmit({
     try {
       await action();
     } catch (caught) {
+      if (isUnauthorized(caught)) void refresh();
       setError(getErrorMessage(caught));
     } finally {
       setBusy(false);
@@ -155,6 +160,17 @@ export function MentorSubmit({
         ) : (
           <ConfirmEmailActions />
         )}
+        {verified ? (
+          <Button
+            type="button"
+            size="lg"
+            variant="secondary"
+            className="w-full"
+            onClick={onReview}
+          >
+            Revisar mis respuestas
+          </Button>
+        ) : null}
         <Link
           href="/dashboard"
           className={buttonClassName({

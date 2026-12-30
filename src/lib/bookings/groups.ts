@@ -1,5 +1,8 @@
 import type { Booking } from "@/lib/api/bookings";
 
+/** The call room stays open this long after the planned end. */
+export const CALL_CLOSES_AFTER_MS = 30 * 60_000;
+
 export type BookingGroup = "pending" | "upcoming" | "past";
 
 /**
@@ -7,15 +10,21 @@ export type BookingGroup = "pending" | "upcoming" | "past";
  * answer, so mentees see their requests together with what is coming.
  */
 export function bookingGroup(
-  booking: Pick<Booking, "status">,
+  booking: Booking,
   role: "mentee" | "mentor",
+  now: number,
 ): BookingGroup {
   switch (booking.status) {
     case "requested":
       return role === "mentor" ? "pending" : "upcoming";
     case "awaiting_payment":
-    case "confirmed":
       return "upcoming";
+    case "confirmed":
+      // Over, even if nobody has marked it as done yet.
+      return new Date(booking.session.endsAt).getTime() + CALL_CLOSES_AFTER_MS >
+        now
+        ? "upcoming"
+        : "past";
     default:
       return "past";
   }
@@ -25,6 +34,7 @@ export function bookingGroup(
 export function groupBookings(
   bookings: Booking[],
   role: "mentee" | "mentor",
+  now: number,
 ): Record<BookingGroup, Booking[]> {
   const groups: Record<BookingGroup, Booking[]> = {
     pending: [],
@@ -33,7 +43,7 @@ export function groupBookings(
   };
 
   for (const booking of bookings) {
-    groups[bookingGroup(booking, role)].push(booking);
+    groups[bookingGroup(booking, role, now)].push(booking);
   }
 
   const start = (booking: Booking) =>

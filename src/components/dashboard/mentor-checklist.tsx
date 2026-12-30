@@ -244,7 +244,7 @@ export function MentorChecklist() {
     return (
       <div className="space-y-5">
         {requests}
-        <NextSessionCard />
+        <NextSessionCard hideEmpty={state.pendingRequests > 0} />
       </div>
     );
   }

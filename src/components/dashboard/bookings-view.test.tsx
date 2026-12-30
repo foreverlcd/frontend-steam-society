@@ -109,10 +109,12 @@ describe("BookingsView", () => {
     fireEvent.change(screen.getByLabelText(/explicarle por qué/), {
       target: { value: "Estaré de viaje" },
     });
-    fireEvent.click(screen.getByRole("button", { name: "Sí, rechazar" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: "Avisar que no puedo" }),
+    );
 
     expect(
-      await screen.findByText("Listo, rechazaste la solicitud."),
+      await screen.findByText(/Le avisamos por correo a .* con tu explicación/),
     ).toBeInTheDocument();
     expect(mocks.declineBooking).toHaveBeenCalledWith("b1", "Estaré de viaje");
   });

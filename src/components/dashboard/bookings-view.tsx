@@ -61,8 +61,8 @@ const QUESTIONS: Record<
 > = {
   decline: {
     title: "¿No puedes en ese horario?",
-    description: "Le avisaremos que no podrás atenderla esta vez.",
-    confirmLabel: "Sí, rechazar",
+    description: "Podrá pedirte otro horario cuando quiera.",
+    confirmLabel: "Avisar que no puedo",
     reasonLabel: "¿Quieres explicarle por qué? (opcional)",
   },
   cancel: {
@@ -213,7 +213,7 @@ export function BookingsView() {
     return () => controller.abort();
   }, [refresh, reloadKey]);
 
-  const groups = groupBookings(items, role);
+  const groups = groupBookings(items, role, now);
   const tab =
     chosenTab ??
     (role === "mentor" && groups.pending.length > 0 ? "pending" : "upcoming");
@@ -318,7 +318,7 @@ export function BookingsView() {
       case "accept":
         if (meetingUrl && !isHttpsUrl(meetingUrl)) {
           setNotice(null);
-          setError("El enlace de respaldo debe empezar con https://");
+          setError("El enlace de videollamada debe empezar con https://");
           window.scrollTo?.({ top: 0, behavior: "smooth" });
           return;
         }
@@ -351,7 +351,8 @@ export function BookingsView() {
       void run(
         booking,
         () => declineBooking(booking.id, reason || undefined),
-        () => "Listo, rechazaste la solicitud.",
+        () =>
+          `Listo. Le avisamos por correo a ${counterpartName(booking, role)} que no podrás${reason ? ", con tu explicación" : ""}.`,
       );
     } else if (action === "cancel") {
       void run(

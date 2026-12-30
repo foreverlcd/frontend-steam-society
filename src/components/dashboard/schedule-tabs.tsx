@@ -3,7 +3,7 @@ import { cn } from "@/lib/cn";
 
 const TABS = [
   { key: "hours", href: "/dashboard/availability", label: "Días y horas" },
-  { key: "sessions", href: "/dashboard/offerings", label: "Mis charlas" },
+  { key: "sessions", href: "/dashboard/offerings", label: "Qué ofrezco" },
 ] as const;
 
 /** Both halves of "Horarios": when you are free and what you offer. */

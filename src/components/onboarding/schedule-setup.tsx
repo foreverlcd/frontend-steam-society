@@ -7,10 +7,12 @@ import {
   FlowShell,
   FlowTitle,
 } from "@/components/layout/flow-shell";
+import { HourSelect } from "@/components/forms/hour-select";
+import { TimezoneSelect } from "@/components/forms/timezone-select";
 import { Alert } from "@/components/ui/alert";
 import { Button, buttonClassName } from "@/components/ui/button";
 import { SELECT_CLASS_NAME } from "@/components/ui/select";
-import { getErrorMessage } from "@/lib/api/errors";
+import { getErrorMessage, isUnauthorized } from "@/lib/api/errors";
 import {
   createOffering,
   getAvailability,
@@ -19,23 +21,12 @@ import {
   type Offering,
   type Weekday,
 } from "@/lib/api/scheduling";
+import { useAuth } from "@/lib/auth/auth-context";
 import { formatClock } from "@/lib/catalog/format";
 import { cn } from "@/lib/cn";
+import { DEFAULT_TIMEZONE, guessTimezone } from "@/lib/scheduling/timezones";
+import { WEEKDAYS } from "@/lib/scheduling/week";
 
-const DAYS: Array<{ value: Weekday; label: string }> = [
-  { value: 1, label: "Lunes" },
-  { value: 2, label: "Martes" },
-  { value: 3, label: "Miércoles" },
-  { value: 4, label: "Jueves" },
-  { value: 5, label: "Viernes" },
-  { value: 6, label: "Sábado" },
-  { value: 7, label: "Domingo" },
-];
-
-const HOURS = Array.from(
-  { length: 18 },
-  (_, index) => `${String(index + 6).padStart(2, "0")}:00`,
-);
 const DURATIONS = [30, 45, 60];
 
 const DEFAULT_TITLE = "Conversemos sobre tu carrera";
@@ -44,7 +35,7 @@ const DEFAULT_DESCRIPTION =
 
 function dayNames(days: Weekday[]): string {
   return new Intl.ListFormat("es", { type: "conjunction" }).format(
-    DAYS.filter(({ value }) => days.includes(value)).map(({ label }) =>
+    WEEKDAYS.filter(({ value }) => days.includes(value)).map(({ label }) =>
       label.toLowerCase(),
     ),
   );
@@ -60,12 +51,14 @@ export function ScheduleSetup() {
   const [from, setFrom] = useState("19:00");
   const [to, setTo] = useState("21:00");
   const [duration, setDuration] = useState(45);
-  const [timezone, setTimezone] = useState("America/Lima");
+  const [timezone, setTimezone] = useState(DEFAULT_TIMEZONE);
   const [offering, setOffering] = useState<Offering | null>(null);
-  const [state, setState] = useState<"loading" | "ready" | "existing">(
-    "loading",
-  );
+  const [state, setState] = useState<
+    "loading" | "ready" | "existing" | "failed"
+  >("loading");
   const [error, setError] = useState<string | null>(null);
+  const { refresh } = useAuth();
+  const [reloadKey, setReloadKey] = useState(0);
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
@@ -77,7 +70,7 @@ export function ScheduleSetup() {
     ])
       .then(([availability, offerings]) => {
         if (controller.signal.aborted) return;
-        if (availability.timezone) setTimezone(availability.timezone);
+        setTimezone(guessTimezone(availability.timezone || DEFAULT_TIMEZONE));
         setOffering(
           offerings.items.find((item) => item.active && !item.archivedAt) ??
             null,
@@ -87,11 +80,16 @@ export function ScheduleSetup() {
       })
       .catch((caught: unknown) => {
         if (controller.signal.aborted) return;
+        if (isUnauthorized(caught)) {
+          void refresh();
+          return;
+        }
         setError(getErrorMessage(caught));
+        setState("failed");
       });
 
     return () => controller.abort();
-  }, []);
+  }, [refresh, reloadKey]);
 
   async function publish() {
     setSaving(true);
@@ -119,6 +117,7 @@ export function ScheduleSetup() {
       });
       setStep("done");
     } catch (caught) {
+      if (isUnauthorized(caught)) void refresh();
       setError(getErrorMessage(caught));
     } finally {
       setSaving(false);
@@ -156,7 +155,7 @@ export function ScheduleSetup() {
       <FlowShell>
         <FlowTitle
           title="¡Listo! Ya pueden pedirte una sesión"
-          description={`Atiendes ${dayNames(days)}, de ${formatClock(from)} a ${formatClock(to)} Cuando alguien te pida una sesión, la verás en Sesiones y tú decides si aceptas.`}
+          description={`Atiendes ${dayNames(days)}, de ${formatClock(from)} a ${formatClock(to)} Cuando alguien te pida una sesión te avisaremos por correo, la verás en Sesiones y tú decides si aceptas.`}
         />
         <Link
           href="/dashboard"
@@ -176,7 +175,7 @@ export function ScheduleSetup() {
           description="Toca todos los que quieras. Se repiten cada semana."
         />
         <div role="group" aria-label="Días" className="grid gap-2 pb-6">
-          {DAYS.map(({ value, label }) => {
+          {WEEKDAYS.map(({ value, label }) => {
             const selected = days.includes(value);
 
             return (
@@ -204,6 +203,20 @@ export function ScheduleSetup() {
           })}
         </div>
         {error ? <Alert tone="error">{error}</Alert> : null}
+        {state === "failed" ? (
+          <Button
+            type="button"
+            variant="secondary"
+            className="mt-3 w-full"
+            onClick={() => {
+              setError(null);
+              setState("loading");
+              setReloadKey((key) => key + 1);
+            }}
+          >
+            Reintentar
+          </Button>
+        ) : null}
         <FlowActions>
           <Button
             type="button"
@@ -236,6 +249,11 @@ export function ScheduleSetup() {
           <HourSelect label="Desde" value={from} onChange={setFrom} />
           <HourSelect label="Hasta" value={to} onChange={setTo} />
         </div>
+        <TimezoneSelect
+          className="mt-5 block"
+          value={timezone}
+          onChange={setTimezone}
+        />
         {valid ? null : (
           <Alert tone="error" className="mt-4">
             La hora de término debe ser después de la de inicio.
@@ -283,7 +301,7 @@ export function ScheduleSetup() {
       {offering ? null : (
         <label className="mt-5 block space-y-1.5">
           <span className="text-ink block text-sm font-medium">
-            ¿Cuánto dura cada conversación?
+            ¿Cuánto dura cada sesión?
           </span>
           <select
             value={duration}
@@ -315,33 +333,6 @@ export function ScheduleSetup() {
         </Button>
       </FlowActions>
     </FlowShell>
-  );
-}
-
-function HourSelect({
-  label,
-  value,
-  onChange,
-}: {
-  label: string;
-  value: string;
-  onChange: (value: string) => void;
-}) {
-  return (
-    <label className="space-y-1.5">
-      <span className="text-ink block text-sm font-medium">{label}</span>
-      <select
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-        className={SELECT_CLASS_NAME}
-      >
-        {HOURS.map((hour) => (
-          <option key={hour} value={hour}>
-            {formatClock(hour)}
-          </option>
-        ))}
-      </select>
-    </label>
   );
 }
 

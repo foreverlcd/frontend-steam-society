@@ -36,7 +36,7 @@ const COPY: Record<OnboardingRole, Record<string, Copy>> = {
       description: "Elige hasta 3.",
     },
     currentLevel: {
-      title: "¿Cuánto sabes del tema?",
+      title: "¿Cuánto sabes de ciencia y tecnología?",
       description: "No hay respuesta mala: es para encontrarte a alguien afín.",
     },
     languageCodes: { title: "¿En qué idioma quieres conversar?" },
@@ -64,11 +64,11 @@ const COPY: Record<OnboardingRole, Record<string, Copy>> = {
       description: "Elige hasta 5.",
     },
     mentoringLevels: {
-      title: "¿Qué nivel prefieres acompañar?",
+      title: "¿Cuánto deben saber ya del tema?",
       description: "Puedes elegir varios.",
     },
     menteeStages: {
-      title: "¿A quiénes te gustaría orientar?",
+      title: "¿En qué etapa están las chicas que quieres orientar?",
       description: "Puedes elegir varias.",
     },
     languageCodes: { title: "¿En qué idioma quieres conversar?" },

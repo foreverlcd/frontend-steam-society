@@ -75,6 +75,10 @@ export function RegisterForm() {
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
+  // Whoever arrives with a role chosen never sees the first screen.
+  const firstStep = knownRole ? 2 : 1;
+  const totalSteps = 4 - firstStep;
+  const shownStep = step - firstStep + 1;
   const maxBirthDate = todayIsoDate();
   const askGuardian = needsGuardianConsent(birthDate, maxBirthDate);
 
@@ -182,16 +186,16 @@ export function RegisterForm() {
     <div className="space-y-4">
       <div className="flex items-center gap-3">
         <Progress
-          value={step}
-          max={3}
+          value={shownStep}
+          max={totalSteps}
           label="Avance del registro"
           className="flex-1"
         />
         <p className="text-muted text-sm" aria-live="polite">
-          Paso {step} de 3
+          Paso {shownStep} de {totalSteps}
         </p>
       </div>
-      {step > 1 ? (
+      {step > firstStep ? (
         <button
           type="button"
           onClick={() => goToStep(step === 3 ? 2 : 1)}
@@ -249,11 +253,17 @@ export function RegisterForm() {
     return (
       <form onSubmit={handleContinue} className="space-y-6" noValidate>
         {header}
-        <BirthDateField value={birthDate} onChange={setBirthDate} />
-        <p className="text-muted text-sm">
-          Si tienes menos de 14 años, le pediremos permiso a tu mamá, papá o
-          tutor. Si tienes 14 o más, puedes seguir por tu cuenta.
-        </p>
+        <BirthDateField
+          value={birthDate}
+          onChange={setBirthDate}
+          yearExample={role === "mentor" ? "1985" : "2008"}
+        />
+        {role === "mentee" || askGuardian ? (
+          <p className="text-muted text-sm">
+            Si tienes menos de 14 años, le pediremos permiso a tu mamá, papá o
+            tutor. Si tienes 14 o más, puedes seguir por tu cuenta.
+          </p>
+        ) : null}
 
         {error ? <Alert tone="error">{error}</Alert> : null}
 
@@ -347,6 +357,11 @@ export function RegisterForm() {
       <Button type="submit" size="lg" className="w-full" loading={submitting}>
         Crear cuenta
       </Button>
+      <p className="text-muted text-center text-sm">
+        {role === "mentee"
+          ? "Después te haremos unas preguntas cortas para encontrar a tu mentora."
+          : "Después te haremos unas preguntas cortas para armar tu perfil."}
+      </p>
     </form>
   );
 }

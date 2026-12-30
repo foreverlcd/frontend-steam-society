@@ -1,5 +1,6 @@
 "use client";
 
+import { CALL_CLOSES_AFTER_MS } from "@/lib/bookings/groups";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { RecommendationsSection } from "@/components/dashboard/recommendations-section";
@@ -14,7 +15,6 @@ import { formatSessionDate } from "@/lib/catalog/format";
 // Mirrors the call window of the API (calls.service.ts): it opens 15 minutes
 // before the session starts and closes 30 minutes after it ends.
 const CALL_OPENS_BEFORE_MS = 15 * 60_000;
-const CALL_CLOSES_AFTER_MS = 30 * 60_000;
 const TICK_MS = 30_000;
 // GET /bookings has no time filter and is ordered by id, so we walk the pages
 // (capped) and keep the earliest session still inside its call window.
@@ -111,7 +111,12 @@ function otherName(booking: Booking, isMentor: boolean): string {
   );
 }
 
-export function NextSessionCard() {
+export function NextSessionCard({
+  hideEmpty = false,
+}: {
+  /** Mentor home with requests waiting: "nothing yet" would contradict them. */
+  hideEmpty?: boolean;
+}) {
   const { user, refresh } = useAuth();
   const [booking, setBooking] = useState<Booking | null>(null);
   const [status, setStatus] = useState<Status>("loading");
@@ -197,14 +202,16 @@ export function NextSessionCard() {
   }
 
   if (!booking) {
+    if (isMentor && hideEmpty) return null;
+
     return isMentor ? (
       <section className="border-line rounded-3xl border bg-white p-6 shadow-sm">
         <h2 className="text-ink text-xl font-semibold tracking-tight">
           Todo listo. Ya pueden encontrarte
         </h2>
         <p className="text-muted mt-2 text-base leading-7">
-          Aún no tienes sesiones confirmadas. Cuando alguien te pida una, la
-          verás aquí.
+          Cuando alguien te pida una sesión te avisaremos por correo y la verás
+          aquí para aceptarla.
         </p>
       </section>
     ) : (

@@ -5,6 +5,7 @@ import { ScheduleTabs } from "@/components/dashboard/schedule-tabs";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import { getErrorMessage, isUnauthorized } from "@/lib/api/errors";
@@ -45,6 +46,8 @@ export function OfferingsView() {
   const [error, setError] = useState<string | null>(null);
   const [form, setForm] = useState<OfferingForm>(EMPTY_FORM);
   const [editing, setEditing] = useState<Offering | null>(null);
+  const [creating, setCreating] = useState(false);
+  const [hiding, setHiding] = useState<Offering | null>(null);
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -114,6 +117,7 @@ export function OfferingsView() {
 
   function resetForm() {
     setEditing(null);
+    setCreating(false);
     setForm(EMPTY_FORM);
     setFormError(null);
   }
@@ -160,13 +164,6 @@ export function OfferingsView() {
   }
 
   async function handleArchive(offering: Offering) {
-    if (
-      typeof window !== "undefined" &&
-      !window.confirm(`¿Dejar de mostrar "${offering.title}"?`)
-    ) {
-      return;
-    }
-
     setBusyId(offering.id);
     setError(null);
 
@@ -182,17 +179,23 @@ export function OfferingsView() {
       setError(getErrorMessage(caught));
     } finally {
       setBusyId(null);
+      setHiding(null);
     }
   }
 
+  const showForm =
+    creating ||
+    editing !== null ||
+    (status === "ready" && !items.some(({ active }) => active));
+
   return (
-    <div className="mx-auto w-full max-w-5xl px-5 py-10 sm:px-8">
+    <div className="mx-auto w-full max-w-3xl px-5 py-8 sm:px-8">
       <h1 className="text-ink text-3xl font-semibold tracking-tight">
         Mis horarios
       </h1>
       <ScheduleTabs current="sessions" />
       <p className="text-muted mt-4 text-base leading-7">
-        Es lo que las chicas ven y eligen en tu perfil. Con una basta.
+        Es lo que las chicas eligen al pedirte una sesión. Con una basta.
       </p>
 
       {notice ? (
@@ -207,160 +210,7 @@ export function OfferingsView() {
         </Alert>
       ) : null}
 
-      <div className="mt-8 grid gap-6 lg:grid-cols-[1fr_1.2fr]">
-        <section className="border-line h-fit rounded-3xl border bg-white p-6 shadow-sm">
-          <h2 className="text-ink text-lg font-semibold">
-            {editing ? "Editar charla" : "Nueva charla"}
-          </h2>
-
-          <form onSubmit={handleSubmit} className="mt-4 space-y-4">
-            <div className="space-y-1.5">
-              <label
-                htmlFor="offering-title"
-                className="text-ink block text-sm font-medium"
-              >
-                Título
-              </label>
-              <Input
-                id="offering-title"
-                required
-                maxLength={160}
-                value={form.title}
-                onChange={(event) =>
-                  setForm((current) => ({
-                    ...current,
-                    title: event.target.value,
-                  }))
-                }
-                placeholder="Conversemos sobre tu carrera"
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <label
-                htmlFor="offering-description"
-                className="text-ink block text-sm font-medium"
-              >
-                Descripción
-              </label>
-              <textarea
-                id="offering-description"
-                rows={3}
-                maxLength={2000}
-                value={form.description}
-                onChange={(event) =>
-                  setForm((current) => ({
-                    ...current,
-                    description: event.target.value,
-                  }))
-                }
-                className="border-line text-ink focus:border-brand-500 focus:ring-brand-500/10 w-full rounded-xl border bg-white px-3.5 py-2.5 text-sm shadow-sm transition outline-none focus:ring-4"
-              />
-            </div>
-
-            <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-1.5">
-                <label
-                  htmlFor="offering-duration"
-                  className="text-ink block text-sm font-medium"
-                >
-                  Duración (min)
-                </label>
-                <Input
-                  id="offering-duration"
-                  type="number"
-                  min={15}
-                  max={240}
-                  step={15}
-                  required
-                  value={form.durationMinutes}
-                  onChange={(event) =>
-                    setForm((current) => ({
-                      ...current,
-                      durationMinutes: event.target.value,
-                    }))
-                  }
-                />
-              </div>
-
-              <label className="flex items-end gap-2 pb-2 text-sm">
-                <input
-                  type="checkbox"
-                  checked={form.isFree}
-                  onChange={(event) =>
-                    setForm((current) => ({
-                      ...current,
-                      isFree: event.target.checked,
-                    }))
-                  }
-                  className="text-brand-600 focus:ring-brand-500 size-4 rounded border"
-                />
-                <span className="text-ink font-medium">Gratuita</span>
-              </label>
-            </div>
-
-            {!form.isFree ? (
-              <div className="grid grid-cols-[1fr_auto] gap-3">
-                <div className="space-y-1.5">
-                  <label
-                    htmlFor="offering-price"
-                    className="text-ink block text-sm font-medium"
-                  >
-                    Precio
-                  </label>
-                  <Input
-                    id="offering-price"
-                    type="number"
-                    min={0.01}
-                    step="0.01"
-                    required
-                    value={form.price}
-                    onChange={(event) =>
-                      setForm((current) => ({
-                        ...current,
-                        price: event.target.value,
-                      }))
-                    }
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <label
-                    htmlFor="offering-currency"
-                    className="text-ink block text-sm font-medium"
-                  >
-                    Moneda
-                  </label>
-                  <Input
-                    id="offering-currency"
-                    required
-                    maxLength={3}
-                    value={form.currency}
-                    onChange={(event) =>
-                      setForm((current) => ({
-                        ...current,
-                        currency: event.target.value.toUpperCase(),
-                      }))
-                    }
-                  />
-                </div>
-              </div>
-            ) : null}
-
-            {formError ? <Alert tone="error">{formError}</Alert> : null}
-
-            <div className="flex flex-wrap gap-2">
-              <Button type="submit" loading={saving}>
-                {editing ? "Guardar cambios" : "Crear charla"}
-              </Button>
-              {editing ? (
-                <Button type="button" variant="secondary" onClick={resetForm}>
-                  Cancelar
-                </Button>
-              ) : null}
-            </div>
-          </form>
-        </section>
-
+      <div className="mt-6 grid gap-6">
         <section>
           <h2 className="text-ink text-lg font-semibold">Tus charlas</h2>
 
@@ -421,9 +271,9 @@ export function OfferingsView() {
                     <Button
                       type="button"
                       size="sm"
-                      variant="danger"
+                      variant="ghost"
                       loading={busyId === offering.id}
-                      onClick={() => void handleArchive(offering)}
+                      onClick={() => setHiding(offering)}
                     >
                       Dejar de mostrar
                     </Button>
@@ -433,7 +283,182 @@ export function OfferingsView() {
             ))}
           </ul>
         </section>
+
+        {showForm ? (
+          <section className="border-line h-fit rounded-3xl border bg-white p-6 shadow-sm">
+            <h2 className="text-ink text-lg font-semibold">
+              {editing ? "Editar charla" : "Nueva charla"}
+            </h2>
+
+            <form onSubmit={handleSubmit} className="mt-4 space-y-4">
+              <div className="space-y-1.5">
+                <label
+                  htmlFor="offering-title"
+                  className="text-ink block text-sm font-medium"
+                >
+                  Título
+                </label>
+                <Input
+                  id="offering-title"
+                  required
+                  maxLength={160}
+                  value={form.title}
+                  onChange={(event) =>
+                    setForm((current) => ({
+                      ...current,
+                      title: event.target.value,
+                    }))
+                  }
+                  placeholder="Conversemos sobre tu carrera"
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <label
+                  htmlFor="offering-description"
+                  className="text-ink block text-sm font-medium"
+                >
+                  Descripción
+                </label>
+                <textarea
+                  id="offering-description"
+                  rows={3}
+                  maxLength={2000}
+                  value={form.description}
+                  onChange={(event) =>
+                    setForm((current) => ({
+                      ...current,
+                      description: event.target.value,
+                    }))
+                  }
+                  className="border-line text-ink focus:border-brand-500 focus:ring-brand-500/10 w-full rounded-xl border bg-white px-3.5 py-2.5 text-sm shadow-sm transition outline-none focus:ring-4"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1.5">
+                  <label
+                    htmlFor="offering-duration"
+                    className="text-ink block text-sm font-medium"
+                  >
+                    Duración (min)
+                  </label>
+                  <Input
+                    id="offering-duration"
+                    type="number"
+                    min={15}
+                    max={240}
+                    step={15}
+                    required
+                    value={form.durationMinutes}
+                    onChange={(event) =>
+                      setForm((current) => ({
+                        ...current,
+                        durationMinutes: event.target.value,
+                      }))
+                    }
+                  />
+                </div>
+
+                <label className="flex items-end gap-2 pb-2 text-sm">
+                  <input
+                    type="checkbox"
+                    checked={form.isFree}
+                    onChange={(event) =>
+                      setForm((current) => ({
+                        ...current,
+                        isFree: event.target.checked,
+                      }))
+                    }
+                    className="text-brand-600 focus:ring-brand-500 size-4 rounded border"
+                  />
+                  <span className="text-ink font-medium">Gratuita</span>
+                </label>
+              </div>
+
+              {!form.isFree ? (
+                <div className="grid grid-cols-[1fr_auto] gap-3">
+                  <div className="space-y-1.5">
+                    <label
+                      htmlFor="offering-price"
+                      className="text-ink block text-sm font-medium"
+                    >
+                      Precio
+                    </label>
+                    <Input
+                      id="offering-price"
+                      type="number"
+                      min={0.01}
+                      step="0.01"
+                      required
+                      value={form.price}
+                      onChange={(event) =>
+                        setForm((current) => ({
+                          ...current,
+                          price: event.target.value,
+                        }))
+                      }
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <label
+                      htmlFor="offering-currency"
+                      className="text-ink block text-sm font-medium"
+                    >
+                      Moneda
+                    </label>
+                    <Input
+                      id="offering-currency"
+                      required
+                      maxLength={3}
+                      value={form.currency}
+                      onChange={(event) =>
+                        setForm((current) => ({
+                          ...current,
+                          currency: event.target.value.toUpperCase(),
+                        }))
+                      }
+                    />
+                  </div>
+                </div>
+              ) : null}
+
+              {formError ? <Alert tone="error">{formError}</Alert> : null}
+
+              <div className="flex flex-wrap gap-2">
+                <Button type="submit" loading={saving}>
+                  {editing ? "Guardar cambios" : "Crear charla"}
+                </Button>
+                {editing || creating ? (
+                  <Button type="button" variant="secondary" onClick={resetForm}>
+                    Cancelar
+                  </Button>
+                ) : null}
+              </div>
+            </form>
+          </section>
+        ) : status === "ready" ? (
+          <Button
+            type="button"
+            variant="secondary"
+            className="w-fit"
+            onClick={() => setCreating(true)}
+          >
+            Agregar otra charla
+          </Button>
+        ) : null}
       </div>
+
+      {hiding ? (
+        <ConfirmDialog
+          title={`¿Dejar de mostrar "${hiding.title}"?`}
+          description="Nadie podrá pedirla desde ahora. Las sesiones que ya aceptaste siguen en pie."
+          confirmLabel="Dejar de mostrar"
+          busy={busyId === hiding.id}
+          onConfirm={() => void handleArchive(hiding)}
+          onClose={() => setHiding(null)}
+        />
+      ) : null}
     </div>
   );
 }

@@ -37,9 +37,11 @@ export function toBirthDate(day: string, month: string, year: string): string {
 export function BirthDateField({
   value,
   onChange,
+  yearExample,
 }: {
   value: string;
   onChange: (isoDate: string) => void;
+  yearExample: string;
 }) {
   const [initialYear = "", initialMonth = "", initialDay = ""] =
     value.split("-");
@@ -92,7 +94,7 @@ export function BirthDateField({
             inputMode="numeric"
             autoComplete="bday-year"
             maxLength={4}
-            placeholder="2008"
+            placeholder={yearExample}
             value={parts.year}
             onChange={(event) => update({ year: event.target.value })}
           />

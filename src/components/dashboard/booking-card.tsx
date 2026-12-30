@@ -214,13 +214,13 @@ export function BookingCard({
               rel="noreferrer"
               className="text-brand-700 block text-sm font-semibold underline"
             >
-              Abrir el enlace de respaldo
+              Abrir el otro enlace de videollamada
             </a>
           ) : null}
           {answering ? (
             <label className="block max-w-md space-y-1.5">
               <span className="text-ink block text-sm font-medium">
-                Enlace de respaldo (opcional)
+                Otro enlace de videollamada (opcional)
               </span>
               <Input
                 type="url"
