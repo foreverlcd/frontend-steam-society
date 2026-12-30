@@ -19,7 +19,7 @@ export function FlowShell({
   children: ReactNode;
 }) {
   return (
-    <div className="mx-auto flex min-h-dvh w-full max-w-xl flex-col px-5 sm:px-8">
+    <div className="lg:border-line mx-auto flex min-h-dvh w-full max-w-xl flex-col px-5 sm:px-8 lg:my-10 lg:min-h-0 lg:max-w-2xl lg:rounded-3xl lg:border lg:bg-white lg:px-12 lg:pt-4 lg:pb-6 lg:shadow-sm">
       <header className="flex min-h-16 items-center justify-between gap-3">
         <Logo />
         {exit}
@@ -58,7 +58,7 @@ export function FlowActions({ children }: { children: ReactNode }) {
   return (
     <div
       data-flow-actions=""
-      className="bg-canvas sticky bottom-0 mt-auto flex flex-col gap-2 py-4"
+      className="bg-canvas sticky bottom-0 mt-auto flex flex-col gap-2 py-4 lg:static lg:mt-4 lg:bg-white"
     >
       {children}
     </div>

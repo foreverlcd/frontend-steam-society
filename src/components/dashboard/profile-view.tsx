@@ -121,7 +121,7 @@ export function ProfileView() {
   const name = [user.firstName, user.lastName].filter(Boolean).join(" ");
 
   return (
-    <div className="mx-auto w-full max-w-2xl px-5 py-8 sm:px-8">
+    <div className="mx-auto w-full max-w-6xl px-5 py-8 sm:px-8">
       <h1 className="text-ink text-3xl font-semibold tracking-tight">
         Mi perfil
       </h1>
@@ -145,99 +145,99 @@ export function ProfileView() {
         </p>
       ) : null}
 
-      <ul className="border-line divide-line mt-6 divide-y rounded-2xl border bg-white">
-        <AccountLink
-          href="/onboarding"
-          title="Tus respuestas"
-          description={
-            isMentor
-              ? "Tu área, tus temas y a quiénes orientas"
-              : "Lo que te interesa y en qué quieres ayuda"
-          }
-        />
-        <AccountLink
-          href="/account/security"
-          title="Contraseña y seguridad"
-          description="Cambia tu contraseña o protege tu cuenta"
-        />
-        <AccountLink
-          href="/help"
-          title="Ayuda"
-          description="Preguntas frecuentes y cómo reportar"
-        />
-      </ul>
+      <div className="mt-6 grid items-start gap-6 lg:grid-cols-[22rem_minmax(0,1fr)]">
+        <ul className="border-line divide-line divide-y rounded-2xl border bg-white">
+          <AccountLink
+            href="/onboarding"
+            title="Tus respuestas"
+            description={
+              isMentor
+                ? "Tu área, tus temas y a quiénes orientas"
+                : "Lo que te interesa y en qué quieres ayuda"
+            }
+          />
+          <AccountLink
+            href="/account/security"
+            title="Contraseña y seguridad"
+            description="Cambia tu contraseña o protege tu cuenta"
+          />
+          <AccountLink
+            href="/help"
+            title="Ayuda"
+            description="Preguntas frecuentes y cómo reportar"
+          />
+        </ul>
 
-      {status === "loading" ? (
-        <div className="text-muted mt-8 flex items-center gap-3 text-sm">
-          <Spinner className="size-4" />
-          <span>Cargando tu perfil…</span>
-        </div>
-      ) : null}
+        {status === "loading" ? (
+          <div className="text-muted flex items-center gap-3 text-sm">
+            <Spinner className="size-4" />
+            <span>Cargando tu perfil…</span>
+          </div>
+        ) : null}
 
-      {status === "error" ? (
-        <Alert tone="error" className="mt-8">
-          {error ?? "No pudimos cargar tu perfil."}
-        </Alert>
-      ) : null}
+        {status === "error" ? (
+          <Alert tone="error">{error ?? "No pudimos cargar tu perfil."}</Alert>
+        ) : null}
 
-      {status === "ready" ? (
-        <form
-          onSubmit={handleSubmit}
-          className="border-line mt-6 space-y-4 rounded-2xl border bg-white p-5"
-        >
-          <h2 className="text-ink text-lg font-semibold">
-            {isMentor ? "Tu presentación" : "Sobre ti"}
-          </h2>
-          {isMentor ? (
+        {status === "ready" ? (
+          <form
+            onSubmit={handleSubmit}
+            className="border-line space-y-4 rounded-2xl border bg-white p-5"
+          >
+            <h2 className="text-ink text-lg font-semibold">
+              {isMentor ? "Tu presentación" : "Sobre ti"}
+            </h2>
+            {isMentor ? (
+              <div className="space-y-1.5">
+                <label
+                  htmlFor="profile-headline"
+                  className="text-ink block text-sm font-medium"
+                >
+                  Tu trabajo en una frase
+                </label>
+                <Input
+                  id="profile-headline"
+                  maxLength={160}
+                  value={headline}
+                  onChange={(event) => {
+                    setHeadline(event.target.value);
+                    setNotice(null);
+                  }}
+                  placeholder="Ej. Ingeniera química en una planta de alimentos"
+                />
+              </div>
+            ) : null}
             <div className="space-y-1.5">
               <label
-                htmlFor="profile-headline"
+                htmlFor="profile-text"
                 className="text-ink block text-sm font-medium"
               >
-                Tu trabajo en una frase
+                {isMentor
+                  ? "Cuéntales un poco de ti"
+                  : "¿Qué te gustaría lograr? (opcional)"}
               </label>
-              <Input
-                id="profile-headline"
-                maxLength={160}
-                value={headline}
+              <textarea
+                id="profile-text"
+                rows={isMentor ? 6 : 4}
+                maxLength={isMentor ? 4000 : 2000}
+                value={text}
                 onChange={(event) => {
-                  setHeadline(event.target.value);
+                  setText(event.target.value);
                   setNotice(null);
                 }}
-                placeholder="Ej. Ingeniera química en una planta de alimentos"
+                className={TEXTAREA_CLASS}
               />
             </div>
-          ) : null}
-          <div className="space-y-1.5">
-            <label
-              htmlFor="profile-text"
-              className="text-ink block text-sm font-medium"
-            >
-              {isMentor
-                ? "Cuéntales un poco de ti"
-                : "¿Qué te gustaría lograr? (opcional)"}
-            </label>
-            <textarea
-              id="profile-text"
-              rows={isMentor ? 6 : 4}
-              maxLength={isMentor ? 4000 : 2000}
-              value={text}
-              onChange={(event) => {
-                setText(event.target.value);
-                setNotice(null);
-              }}
-              className={TEXTAREA_CLASS}
-            />
-          </div>
-          {formError ? <Alert tone="error">{formError}</Alert> : null}
-          {notice ? <Alert tone="success">{notice}</Alert> : null}
-          <Button type="submit" loading={saving} className="w-full sm:w-auto">
-            Guardar cambios
-          </Button>
-        </form>
-      ) : null}
+            {formError ? <Alert tone="error">{formError}</Alert> : null}
+            {notice ? <Alert tone="success">{notice}</Alert> : null}
+            <Button type="submit" loading={saving} className="w-full sm:w-auto">
+              Guardar cambios
+            </Button>
+          </form>
+        ) : null}
+      </div>
 
-      <LogoutButton label="Cerrar sesión" className="mt-6 w-full" />
+      <LogoutButton label="Cerrar sesión" className="mt-6 w-full lg:hidden" />
     </div>
   );
 }

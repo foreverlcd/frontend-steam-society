@@ -101,7 +101,7 @@ export function MinNoticeCard() {
     : [...NOTICE_HOURS, hours].sort((a, b) => a - b);
 
   return (
-    <section className="border-line mt-8 rounded-3xl border bg-white p-6 shadow-sm">
+    <section className="border-line mt-5 rounded-2xl border bg-white p-4">
       <label
         htmlFor="min-notice"
         className="text-ink block text-sm font-semibold"

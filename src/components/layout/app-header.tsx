@@ -2,10 +2,15 @@
 
 import {
   CalendarDays,
+  CircleHelp,
   Clock,
+  Flag,
   House,
   Search,
+  ShieldCheck,
   User,
+  UserCheck,
+  Users,
   type LucideIcon,
 } from "lucide-react";
 import Link from "next/link";
@@ -21,6 +26,8 @@ import { cn } from "@/lib/cn";
 interface NavItem {
   href: string;
   label: string;
+  /** What it does, in the wide menu where there is room to say it. */
+  long?: string;
   icon?: LucideIcon;
   /** Other sections that belong to this tab. */
   also?: string[];
@@ -30,11 +37,13 @@ const HOME: NavItem = { href: "/dashboard", label: "Inicio", icon: House };
 const SESSIONS: NavItem = {
   href: "/dashboard/bookings",
   label: "Sesiones",
+  long: "Mis sesiones",
   icon: CalendarDays,
 };
 const PROFILE: NavItem = {
   href: "/dashboard/profile",
   label: "Perfil",
+  long: "Mi perfil",
   icon: User,
   also: ["/account"],
 };
@@ -43,7 +52,12 @@ const PROFILE: NavItem = {
 const TABS: Record<"mentee" | "mentor", NavItem[]> = {
   mentee: [
     HOME,
-    { href: "/mentors", label: "Mentoras", icon: Search },
+    {
+      href: "/mentors",
+      label: "Mentoras",
+      long: "Buscar mentora",
+      icon: Search,
+    },
     SESSIONS,
     PROFILE,
   ],
@@ -53,6 +67,7 @@ const TABS: Record<"mentee" | "mentor", NavItem[]> = {
     {
       href: "/dashboard/availability",
       label: "Horarios",
+      long: "Mis horarios",
       icon: Clock,
       also: ["/dashboard/offerings"],
     },
@@ -60,13 +75,19 @@ const TABS: Record<"mentee" | "mentor", NavItem[]> = {
   ],
 };
 
+const ROLE_LABELS = {
+  mentee: "Busco mentora",
+  mentor: "Mentora",
+  admin: "Equipo Steam Society",
+};
+
 const ADMIN_LINKS: NavItem[] = [
-  { href: "/admin", label: "Resumen" },
-  { href: "/admin/reports", label: "Reportes" },
-  { href: "/admin/mentors", label: "Mentoras" },
-  { href: "/admin/people", label: "Personas" },
-  { href: "/admin/bookings", label: "Reservas" },
-  { href: "/account/security", label: "Seguridad" },
+  { href: "/admin", label: "Resumen", icon: House },
+  { href: "/admin/reports", label: "Reportes", icon: Flag },
+  { href: "/admin/mentors", label: "Mentoras", icon: UserCheck },
+  { href: "/admin/people", label: "Personas", icon: Users },
+  { href: "/admin/bookings", label: "Reservas", icon: CalendarDays },
+  { href: "/account/security", label: "Seguridad", icon: ShieldCheck },
 ];
 
 /** Opens the schedule tab; it can only be used once the profile is approved. */
@@ -117,7 +138,7 @@ export function AppHeader() {
 
   return (
     <>
-      <header className="border-line bg-canvas/85 sticky top-0 z-20 border-b backdrop-blur">
+      <header className="border-line bg-canvas/85 sticky top-0 z-20 border-b backdrop-blur lg:hidden">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-5 py-2 sm:px-8 sm:py-3">
           <Link
             href={homePath}
@@ -193,6 +214,40 @@ export function AppHeader() {
           ))}
         </nav>
       )}
+
+      <div className="border-line fixed inset-y-0 left-0 z-20 hidden w-60 flex-col overflow-y-auto border-r bg-white px-4 py-5 lg:flex">
+        <Link
+          href={homePath}
+          aria-label="Steam Society, inicio"
+          className="focus-visible:ring-brand-500 w-fit rounded-lg px-2 focus-visible:ring-2 focus-visible:outline-none"
+        >
+          <Logo />
+        </Link>
+        <nav aria-label="Navegación principal" className="mt-8 space-y-1">
+          {links.map((item) => (
+            <SideLink key={item.href} {...item} />
+          ))}
+        </nav>
+        <div className="border-line mt-auto space-y-1 border-t pt-4">
+          <SideLink
+            href="/help"
+            label="Ayuda"
+            icon={CircleHelp}
+            active={false}
+          />
+          <div className="px-3 pt-2">
+            <p className="text-ink truncate text-sm font-semibold">
+              {[user.firstName, user.lastName].filter(Boolean).join(" ") ||
+                user.email}
+            </p>
+            <p className="text-muted text-xs">{ROLE_LABELS[user.role]}</p>
+          </div>
+          <LogoutButton
+            label="Cerrar sesión"
+            className="text-muted w-full justify-start px-3"
+          />
+        </div>
+      </div>
     </>
   );
 }
@@ -233,6 +288,30 @@ function TopLink({
     >
       {Icon ? <Icon aria-hidden="true" className="size-4" /> : null}
       {label}
+    </Link>
+  );
+}
+
+function SideLink({
+  href,
+  label,
+  long,
+  icon: Icon,
+  active,
+}: NavItem & { active: boolean }) {
+  return (
+    <Link
+      href={href}
+      aria-current={active ? "page" : undefined}
+      className={cn(
+        "focus-visible:ring-brand-500 flex min-h-12 items-center gap-3 rounded-xl px-3 text-base font-medium transition focus-visible:ring-2 focus-visible:outline-none",
+        active
+          ? "bg-brand-600 font-semibold text-white"
+          : "text-ink hover:bg-brand-50",
+      )}
+    >
+      {Icon ? <Icon aria-hidden="true" className="size-5 shrink-0" /> : null}
+      {long ?? label}
     </Link>
   );
 }

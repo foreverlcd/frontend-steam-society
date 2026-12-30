@@ -209,7 +209,7 @@ export function AvailabilityView() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-3xl px-5 py-8 sm:px-8">
+    <div className="mx-auto w-full max-w-6xl px-5 py-8 sm:px-8">
       <h1 className="text-ink text-3xl font-semibold tracking-tight">
         Mis horarios
       </h1>
@@ -235,7 +235,7 @@ export function AvailabilityView() {
             solos.
           </p>
 
-          <div className="bg-canvas sticky top-16 z-10 py-2">
+          <div className="bg-canvas sticky top-16 z-10 py-2 lg:top-0">
             <p
               role="status"
               className="text-success-700 min-h-5 text-sm font-semibold"
@@ -262,109 +262,130 @@ export function AvailabilityView() {
             ) : null}
           </div>
 
-          <ul className="border-line divide-line divide-y rounded-2xl border bg-white">
-            {WEEKDAYS.map(({ value, label }) => {
-              const dayRules = rules
-                .filter((rule) => rule.weekday === value)
-                .sort((a, b) => a.startTime.localeCompare(b.startTime));
-              const lastEnd = dayRules.at(-1)?.endTime;
+          <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_18rem]">
+            <ul className="border-line divide-line divide-y rounded-2xl border bg-white">
+              {WEEKDAYS.map(({ value, label }) => {
+                const dayRules = rules
+                  .filter((rule) => rule.weekday === value)
+                  .sort((a, b) => a.startTime.localeCompare(b.startTime));
+                const lastEnd = dayRules.at(-1)?.endTime;
 
-              return (
-                <li key={value} className="px-4 py-2">
-                  <label className="flex min-h-12 cursor-pointer items-center gap-3">
-                    <input
-                      type="checkbox"
-                      checked={dayRules.length > 0}
-                      onChange={(event) =>
-                        toggleDay(value, event.target.checked)
-                      }
-                      className="accent-brand-600 size-6 shrink-0"
-                    />
-                    <span className="text-ink flex-1 text-base font-semibold">
-                      {label}
-                    </span>
-                    {dayRules.length === 0 ? (
-                      <span className="text-muted text-sm">No atiendo</span>
-                    ) : null}
-                  </label>
-
-                  {dayRules.map((rule, index) => (
-                    <div key={rule.key} className="pb-3 pl-9">
-                      <div className="grid grid-cols-2 gap-3">
-                        <HourSelect
-                          label="Desde"
-                          srPrefix={label}
-                          value={rule.startTime}
-                          onChange={(startTime) =>
-                            changeHours(rule.key, { startTime })
-                          }
-                        />
-                        <HourSelect
-                          label="Hasta"
-                          srPrefix={label}
-                          value={rule.endTime}
-                          onChange={(endTime) =>
-                            changeHours(rule.key, { endTime })
-                          }
-                        />
-                      </div>
-                      {index > 0 ? (
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          className="mt-1 min-h-11"
-                          onClick={() =>
-                            save(
-                              rules.filter(({ key }) => key !== rule.key),
-                              label,
-                            )
-                          }
-                        >
-                          Quitar esta hora
-                        </Button>
+                return (
+                  <li
+                    key={value}
+                    className="px-4 py-2 lg:grid lg:grid-cols-[11rem_minmax(0,1fr)] lg:gap-x-4 lg:px-5"
+                  >
+                    <label className="flex min-h-12 cursor-pointer items-center gap-3">
+                      <input
+                        type="checkbox"
+                        checked={dayRules.length > 0}
+                        onChange={(event) =>
+                          toggleDay(value, event.target.checked)
+                        }
+                        className="accent-brand-600 size-6 shrink-0"
+                      />
+                      <span className="text-ink flex-1 text-base font-semibold">
+                        {label}
+                      </span>
+                      {dayRules.length === 0 ? (
+                        <span className="text-muted text-sm">No atiendo</span>
                       ) : null}
-                    </div>
-                  ))}
+                    </label>
 
-                  {lastEnd && lastEnd <= LAST_START ? (
-                    <button
-                      type="button"
-                      onClick={() =>
-                        save(
-                          [
-                            ...rules,
-                            newRule(value, lastEnd, shiftTime(lastEnd, 60)),
-                          ],
-                          label,
-                        )
-                      }
-                      className="text-brand-700 focus-visible:ring-brand-500 ml-9 min-h-11 rounded-lg text-sm font-semibold focus-visible:ring-2 focus-visible:outline-none"
-                    >
-                      Agregar otra hora
-                      <span className="sr-only"> el {label.toLowerCase()}</span>
-                    </button>
-                  ) : null}
-                </li>
-              );
-            })}
-          </ul>
+                    {dayRules.length > 0 ? (
+                      <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end lg:gap-x-4 lg:py-1">
+                        {dayRules.map((rule, index) => (
+                          <div
+                            key={rule.key}
+                            className="pb-3 pl-9 lg:col-start-1 lg:pl-0"
+                          >
+                            <div className="grid grid-cols-2 gap-3">
+                              <HourSelect
+                                label="Desde"
+                                srPrefix={label}
+                                value={rule.startTime}
+                                onChange={(startTime) =>
+                                  changeHours(rule.key, { startTime })
+                                }
+                              />
+                              <HourSelect
+                                label="Hasta"
+                                srPrefix={label}
+                                value={rule.endTime}
+                                onChange={(endTime) =>
+                                  changeHours(rule.key, { endTime })
+                                }
+                              />
+                            </div>
+                            {index > 0 ? (
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                className="mt-1 min-h-11"
+                                onClick={() =>
+                                  save(
+                                    rules.filter(({ key }) => key !== rule.key),
+                                    label,
+                                  )
+                                }
+                              >
+                                Quitar esta hora
+                              </Button>
+                            ) : null}
+                          </div>
+                        ))}
 
-          <TimezoneSelect
-            className="border-line mt-6 block rounded-2xl border bg-white p-4"
-            value={timezone}
-            onChange={(next) => {
-              setTimezone(next);
-              if (rules.length > 0) {
-                save(
-                  rules.map((rule) => ({ ...rule, timezone: next })),
-                  "País",
+                        {lastEnd && lastEnd <= LAST_START ? (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              save(
+                                [
+                                  ...rules,
+                                  newRule(
+                                    value,
+                                    lastEnd,
+                                    shiftTime(lastEnd, 60),
+                                  ),
+                                ],
+                                label,
+                              )
+                            }
+                            className="text-brand-700 focus-visible:ring-brand-500 ml-9 min-h-11 rounded-lg text-sm font-semibold focus-visible:ring-2 focus-visible:outline-none lg:mb-3 lg:ml-0"
+                          >
+                            Agregar otra hora
+                            <span className="sr-only">
+                              {" "}
+                              el {label.toLowerCase()}
+                            </span>
+                          </button>
+                        ) : null}
+                      </div>
+                    ) : null}
+                  </li>
                 );
-              }
-            }}
-          />
+              })}
+            </ul>
 
-          <MinNoticeCard />
+            <div>
+              <TimezoneSelect
+                className="border-line block rounded-2xl border bg-white p-4"
+                value={timezone}
+                onChange={(next) => {
+                  setTimezone(next);
+                  if (rules.length > 0) {
+                    save(
+                      rules.map((rule) => ({ ...rule, timezone: next })),
+                      "País",
+                    );
+                  }
+                }}
+              />
+
+              <MinNoticeCard />
+            </div>
+          </div>
         </>
       ) : null}
     </div>

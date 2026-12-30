@@ -20,7 +20,12 @@ function items(count: number) {
     mentor: {
       firstName: `Mentora ${i}`,
       lastName: null,
+      userId: `m${i}`,
       headline: null,
+      bio: null,
+      city: null,
+      country: null,
+      areas: [],
       offerings: [],
     },
   }));

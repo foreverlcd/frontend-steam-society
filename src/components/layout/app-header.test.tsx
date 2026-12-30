@@ -53,10 +53,20 @@ describe("AppHeader", () => {
   it.each(["mentee", "mentor", "admin"])("shows Ayuda for %s", (role) => {
     mocks.user = { id: "u1", email: "a@example.com", role };
     render(<AppHeader />);
-    expect(screen.getByRole("link", { name: /Ayuda/ })).toHaveAttribute(
-      "href",
-      "/help",
-    );
+    for (const link of screen.getAllByRole("link", { name: /Ayuda/ })) {
+      expect(link).toHaveAttribute("href", "/help");
+    }
+  });
+
+  it("names what each section does in the wide menu", () => {
+    mocks.user = { id: "u1", email: "a@example.com", role: "mentee" };
+    render(<AppHeader />);
+    expect(
+      screen.getByRole("link", { name: "Buscar mentora" }),
+    ).toHaveAttribute("href", "/mentors");
+    expect(
+      screen.getByRole("button", { name: "Cerrar sesión" }),
+    ).toBeInTheDocument();
   });
 
   it("renders nothing without a session", () => {

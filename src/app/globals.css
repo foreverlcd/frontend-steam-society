@@ -5,11 +5,11 @@
     ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto,
     "Helvetica Neue", Arial, sans-serif;
 
-  --color-canvas: #fbf7f4;
+  --color-canvas: #f8f7fc;
   --color-surface: #ffffff;
   --color-ink: #211a2e;
-  --color-muted: #6d6478;
-  --color-line: #e8dfd8;
+  --color-muted: #655d75;
+  --color-line: #e4e0ee;
 
   --color-brand-50: #f5f0ff;
   --color-brand-100: #ede3ff;
@@ -53,6 +53,19 @@
 @layer base {
   html {
     color-scheme: light;
+  }
+
+  /* Screens are farther away than phones: everything grows together. */
+  @media (width >= 64rem) {
+    html {
+      font-size: 112.5%;
+    }
+  }
+
+  @media (width >= 110rem) {
+    html {
+      font-size: 125%;
+    }
   }
 
   body {
