@@ -293,7 +293,7 @@ function MentorSteps({
       <FlowShell>
         <FlowTitle
           title="¡Gracias! Recibimos tu perfil"
-          description="Nuestro equipo lo va a revisar. Cuando esté aprobado, entra aquí para elegir tus horarios."
+          description="Nuestro equipo lo va a revisar. Te avisaremos por correo cuando puedas elegir tus horarios, o si hace falta algún cambio."
         />
         <Link
           href="/dashboard"
