@@ -174,7 +174,11 @@ export function ScheduleSetup() {
           title="¿Qué días puedes conversar?"
           description="Toca todos los que quieras. Se repiten cada semana."
         />
-        <div role="group" aria-label="Días" className="grid gap-2 pb-6">
+        <div
+          role="group"
+          aria-label="Días"
+          className="grid gap-2 pb-6 lg:grid-cols-2"
+        >
           {WEEKDAYS.map(({ value, label }) => {
             const selected = days.includes(value);
 

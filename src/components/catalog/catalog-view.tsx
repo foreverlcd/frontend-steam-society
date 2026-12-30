@@ -1,23 +1,17 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
-import Link from "next/link";
+import { Banner } from "@/components/brand/banner";
+import { MentorCard } from "@/components/catalog/mentor-card";
 import { Alert } from "@/components/ui/alert";
-import { Button, buttonClassName } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { listMentors, type CatalogMentor } from "@/lib/api/catalog";
 import { getErrorMessage, isUnauthorized } from "@/lib/api/errors";
 import { getPaymentsConfig } from "@/lib/api/payments";
 import { getOnboarding, type OnboardingData } from "@/lib/api/onboarding";
 import { useAuth } from "@/lib/auth/auth-context";
-import {
-  COUNTRY_OPTIONS,
-  areaToneIndex,
-  countryName,
-  formatPrice,
-  initials,
-  mentorDisplayName,
-} from "@/lib/catalog/format";
+import { COUNTRY_OPTIONS, formatPrice } from "@/lib/catalog/format";
 import { cn } from "@/lib/cn";
 
 interface Filters {
@@ -39,23 +33,8 @@ const EMPTY_FILTERS: Filters = {
 };
 
 const SEARCH_DEBOUNCE_MS = 400;
-const MAX_AREA_CHIPS = 2;
-
-// Static class names so Tailwind can see them (tokens: --color-area-N).
-const AREA_TONES = [
-  "bg-area-1 text-area-1-ink",
-  "bg-area-2 text-area-2-ink",
-  "bg-area-3 text-area-3-ink",
-  "bg-area-4 text-area-4-ink",
-  "bg-area-5 text-area-5-ink",
-];
-
 const SELECT_CLASS =
   "border-line text-ink focus:border-brand-500 focus:ring-brand-500/10 min-h-11 w-full rounded-xl border bg-white px-3.5 py-2.5 text-sm shadow-sm transition outline-none focus:ring-4";
-
-function toneClass(name: string): string {
-  return AREA_TONES[areaToneIndex(name) - 1];
-}
 
 type LoadStatus = "loading" | "ready" | "error";
 
@@ -213,19 +192,15 @@ export function CatalogView() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-6xl px-5 py-10 sm:px-8">
-      <header className="max-w-3xl">
-        <h1 className="text-ink mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">
-          Encuentra a tu mentora
-        </h1>
-        <p className="text-muted mt-3 text-sm leading-6">
-          Abre una para conocerla y ver sus horarios.
-        </p>
-      </header>
+    <div className="mx-auto w-full max-w-6xl px-5 py-8 sm:px-8">
+      <Banner
+        title="Encuentra a tu mentora"
+        description="Abre una para conocerla y ver sus horarios."
+      />
 
       <form
         onSubmit={handleSubmit}
-        className="border-line mt-8 space-y-4 rounded-3xl border bg-white p-4 shadow-sm sm:p-5"
+        className="border-line mt-6 space-y-4 rounded-2xl border bg-white p-4 shadow-sm sm:p-5"
       >
         <label className="block space-y-1.5">
           <span className="text-ink text-sm font-medium">Buscar</span>
@@ -375,92 +350,32 @@ export function CatalogView() {
         </div>
       ) : null}
 
-      <div className="mt-8 grid grid-cols-1 gap-4 md:grid-cols-2">
-        {items.map((mentor) => {
-          const name = mentorDisplayName(mentor);
-          const shownAreas = mentor.areas
-            .filter((area) => area.parentId === null)
-            .concat(mentor.areas.filter((area) => area.parentId !== null))
-            .slice(0, MAX_AREA_CHIPS);
-          const place = [mentor.city, countryName(mentor.country)]
-            .filter(Boolean)
-            .join(", ");
-
-          return (
-            <article
-              key={mentor.userId}
-              className="border-line flex min-w-0 flex-col rounded-3xl border bg-white p-5 shadow-sm"
-            >
-              <div className="flex items-center gap-3">
-                <span
-                  aria-hidden="true"
-                  className={cn(
-                    "flex size-12 shrink-0 items-center justify-center rounded-full text-base font-semibold",
-                    mentor.areas[0]
-                      ? toneClass(mentor.areas[0].name)
-                      : "bg-brand-50 text-brand-700",
-                  )}
-                >
-                  {initials(name)}
-                </span>
-                <div className="min-w-0">
-                  <h2 className="text-ink truncate text-lg font-semibold">
-                    {name}
-                  </h2>
-                  <p className="text-muted truncate text-sm">
-                    {mentor.headline ?? "Mentora STEAM"}
-                  </p>
-                </div>
-              </div>
-
-              {shownAreas.length > 0 ? (
-                <ul className="mt-4 flex flex-wrap gap-2">
-                  {shownAreas.map((area) => (
+      <div className="mt-6 grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
+        {items.map((mentor) => (
+          <MentorCard
+            key={mentor.userId}
+            mentor={mentor}
+            heading="h2"
+            footer={
+              mentor.offerings.length > 0 ? (
+                <ul className="space-y-1.5">
+                  {mentor.offerings.slice(0, 2).map((offering) => (
                     <li
-                      key={area.id}
-                      className={cn(
-                        "rounded-full px-2.5 py-1 text-xs font-semibold",
-                        toneClass(area.name),
-                      )}
+                      key={offering.id}
+                      className="flex items-baseline justify-between gap-3"
                     >
-                      {area.name}
+                      <span>{offering.title}</span>
+                      <span className="text-muted shrink-0 font-medium">
+                        {offering.durationMinutes} min
+                        {showPrices ? ` · ${formatPrice(offering)}` : ""}
+                      </span>
                     </li>
                   ))}
                 </ul>
-              ) : null}
-
-              {place ? (
-                <p className="text-muted mt-3 text-xs">{place}</p>
-              ) : null}
-
-              <ul className="mt-4 space-y-2">
-                {mentor.offerings.slice(0, 2).map((offering) => (
-                  <li
-                    key={offering.id}
-                    className="bg-canvas flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-xl px-3 py-2 text-sm"
-                  >
-                    <span className="text-ink font-medium">
-                      {offering.title}
-                    </span>
-                    <span className="text-muted text-xs">
-                      {offering.durationMinutes} min
-                      {showPrices ? ` · ${formatPrice(offering)}` : ""}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-
-              <Link
-                href={`/mentors/${mentor.userId}`}
-                className={buttonClassName({
-                  className: "mt-5 w-full",
-                })}
-              >
-                Ver perfil y horarios
-              </Link>
-            </article>
-          );
-        })}
+              ) : null
+            }
+          />
+        ))}
       </div>
 
       {nextCursor ? (

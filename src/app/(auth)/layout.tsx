@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { Logo } from "@/components/brand/logo";
+import { Portrait } from "@/components/landing/portrait";
 import { RequireGuest } from "@/components/auth/require-guest";
 
 // Account screens are not search results; /register opts back in.
@@ -15,28 +16,29 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
   return (
     <RequireGuest>
       <main className="min-h-dvh lg:grid lg:grid-cols-[1.05fr_0.95fr]">
-        <section className="bg-ink relative hidden overflow-hidden p-10 text-white lg:flex lg:flex-col lg:justify-between">
+        <section className="bg-brand-900 relative hidden overflow-hidden p-10 pr-24 text-white lg:flex lg:flex-col lg:justify-between">
           <div
             aria-hidden="true"
-            className="bg-brand-500/30 absolute -top-24 -right-20 size-80 rounded-full blur-3xl"
-          />
-          <div
-            aria-hidden="true"
-            className="bg-accent-500/20 absolute -bottom-28 -left-24 size-96 rounded-full blur-3xl"
+            className="textile absolute inset-y-0 right-0 w-12"
           />
 
           <Link
             href="/"
-            className="focus-visible:ring-offset-ink relative z-10 w-fit rounded-lg focus-visible:ring-2 focus-visible:ring-white/70 focus-visible:ring-offset-2 focus-visible:outline-none"
+            className="focus-visible:ring-offset-brand-900 relative z-10 w-fit rounded-lg focus-visible:ring-2 focus-visible:ring-white/70 focus-visible:ring-offset-2 focus-visible:outline-none"
           >
             <Logo tone="light" />
           </Link>
 
           <div className="relative z-10 max-w-lg">
-            <p className="text-accent-300 text-xs font-semibold tracking-[0.2em] uppercase">
-              Mentorías STEAM
-            </p>
-            <h2 className="mt-4 text-4xl leading-tight font-semibold tracking-tight text-balance">
+            <div
+              aria-hidden="true"
+              className="mb-8 grid max-w-md grid-cols-3 gap-3"
+            >
+              {[1, 0, 3].map((index) => (
+                <Portrait key={index} index={index} />
+              ))}
+            </div>
+            <h2 className="font-display text-4xl leading-tight font-bold tracking-tight text-balance">
               Crecer también es tener a alguien que te acompañe.
             </h2>
             <p className="mt-5 text-sm leading-6 text-white/70">
@@ -44,10 +46,6 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
               conversaciones honestas, experiencia compartida y una comunidad
               que suma.
             </p>
-            <blockquote className="mt-8 rounded-2xl border border-white/10 bg-white/5 p-5 text-sm leading-6 text-white/80">
-              “No necesitas tenerlo todo resuelto. Solo necesitas el siguiente
-              paso y alguien que te ayude a verlo.”
-            </blockquote>
           </div>
 
           <p className="relative z-10 text-xs text-white/50">

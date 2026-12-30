@@ -54,7 +54,7 @@ export function SectionHeading({
       {eyebrow ? (
         <p
           className={cn(
-            "text-xs font-semibold tracking-[0.18em] uppercase",
+            "mb-3 text-xs font-semibold tracking-[0.18em] uppercase",
             tone === "light" ? "text-accent-300" : "text-brand-700",
           )}
         >
@@ -64,7 +64,7 @@ export function SectionHeading({
       <h2
         id={id}
         className={cn(
-          "mt-3 text-3xl font-semibold tracking-tight text-balance sm:text-4xl",
+          "font-display text-3xl font-bold tracking-tight text-balance sm:text-5xl",
           tone === "light" ? "text-white" : "text-ink",
         )}
       >

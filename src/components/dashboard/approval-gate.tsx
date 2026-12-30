@@ -56,7 +56,7 @@ export function ApprovalGate({
   }
 
   return (
-    <div className="mx-auto w-full max-w-4xl px-5 py-10 sm:px-8">
+    <div className="mx-auto w-full max-w-6xl px-5 py-10 sm:px-8">
       <h1 className="text-ink text-3xl font-semibold tracking-tight sm:text-4xl">
         {title}
       </h1>

@@ -195,7 +195,7 @@ export function OfferingsView() {
     (status === "ready" && !items.some(({ active }) => active));
 
   return (
-    <div className="mx-auto w-full max-w-3xl px-5 py-8 sm:px-8">
+    <div className="mx-auto w-full max-w-6xl px-5 py-8 sm:px-8">
       <h1 className="text-ink text-3xl font-semibold tracking-tight">
         Mis horarios
       </h1>

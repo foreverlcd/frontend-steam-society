@@ -2,19 +2,15 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { MentorCard } from "@/components/catalog/mentor-card";
 import { Alert } from "@/components/ui/alert";
-import { Badge } from "@/components/ui/badge";
 import { buttonClassName } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { getRecommendations, type Recommendation } from "@/lib/api/catalog";
 import { getErrorMessage, isUnauthorized } from "@/lib/api/errors";
 import { isApiError } from "@/lib/api/client";
 import { useAuth } from "@/lib/auth/auth-context";
-import {
-  matchLabel,
-  mentorDisplayName,
-  priceLabel,
-} from "@/lib/catalog/format";
+import { matchLabel, priceLabel } from "@/lib/catalog/format";
 
 const RECOMMENDATIONS_LIMIT = 3;
 
@@ -75,7 +71,7 @@ export function RecommendationsSection() {
   }
 
   return (
-    <section className="border-line rounded-3xl border bg-white p-6 shadow-sm">
+    <section>
       <h2 className="text-ink text-xl font-semibold tracking-tight">
         Mentoras para ti
       </h2>
@@ -114,42 +110,23 @@ export function RecommendationsSection() {
       ) : null}
 
       {status === "ready" ? (
-        <ul className="mt-5 grid gap-4 md:grid-cols-2">
+        <ul className="mt-5 grid gap-4 md:grid-cols-2 lg:grid-cols-1 min-[88rem]:grid-cols-2">
           {items.map((recommendation) => (
             <li key={recommendation.mentorId}>
-              <Link
-                href={`/mentors/${recommendation.mentorId}`}
-                className="border-line hover:border-brand-300 hover:bg-brand-50/40 flex h-full flex-col rounded-2xl border p-5 transition"
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <h3 className="text-ink text-base font-semibold">
-                    {mentorDisplayName(recommendation.mentor)}
-                  </h3>
-                  {recommendation.score >= 60 ? (
-                    <Badge tone="brand" className="shrink-0 whitespace-nowrap">
-                      {matchLabel(recommendation.score)}
-                    </Badge>
-                  ) : null}
-                </div>
-                <p className="text-muted mt-1 text-sm">
-                  {recommendation.mentor.headline ?? "Mentora STEAM"}
-                </p>
-                <p className="text-muted mt-3 mb-4 text-sm leading-6">
-                  {recommendation.reason}
-                </p>
-                {recommendation.mentor.offerings.length > 0 ? (
-                  <p className="text-ink mt-auto text-sm font-semibold">
-                    {priceLabel(recommendation.mentor.offerings)}
-                  </p>
-                ) : null}
-                {/* The whole card is the link; this makes it look like one. */}
-                <span
-                  aria-hidden="true"
-                  className={buttonClassName({ className: "mt-3 w-full" })}
-                >
-                  Ver horarios
-                </span>
-              </Link>
+              <MentorCard
+                mentor={recommendation.mentor}
+                badge={
+                  recommendation.score >= 60
+                    ? matchLabel(recommendation.score)
+                    : null
+                }
+                reason={recommendation.reason}
+                footer={
+                  recommendation.mentor.offerings.length > 0
+                    ? priceLabel(recommendation.mentor.offerings)
+                    : null
+                }
+              />
             </li>
           ))}
         </ul>

@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import localFont from "next/font/local";
 import type { ReactNode } from "react";
 import { CookieNotice } from "@/components/layout/cookie-notice";
 import { AuthProvider } from "@/lib/auth/auth-context";
@@ -10,6 +11,13 @@ import {
   SITE_URL,
 } from "@/lib/site";
 import "./globals.css";
+
+const bricolage = localFont({
+  src: "./fonts/bricolage-grotesque-latin.woff2",
+  weight: "200 800",
+  variable: "--font-bricolage",
+  display: "swap",
+});
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
@@ -55,12 +63,12 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
   colorScheme: "light",
-  themeColor: "#fbf7f4",
+  themeColor: "#f8f7fc",
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="es-PE">
+    <html lang="es-PE" className={bricolage.variable}>
       <body className="min-h-dvh">
         <AuthProvider>{children}</AuthProvider>
         <CookieNotice />

@@ -8,6 +8,7 @@ import { Button, buttonClassName } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import { ConfirmEmailActions } from "@/components/auth/confirm-email-actions";
+import { MentorAvatar } from "@/components/catalog/mentor-avatar";
 import { ReportDialog } from "@/components/safety/report-dialog";
 import { createBooking, type Booking } from "@/lib/api/bookings";
 import { BookingTimeline } from "@/components/bookings/booking-timeline";
@@ -148,6 +149,10 @@ export function MentorDetailView({ mentorId }: { mentorId: string }) {
         setSelectedOfferingId(
           (current) =>
             current ??
+            // A free session first, so a paid one is always a choice.
+            data.offerings.find(
+              (offering) => isBookable(offering) && offering.isFree,
+            )?.id ??
             data.offerings.find((offering) => isBookable(offering))?.id ??
             null,
         );
@@ -371,7 +376,7 @@ export function MentorDetailView({ mentorId }: { mentorId: string }) {
   const choosingSlot = !selectedSlot;
 
   return (
-    <div className="mx-auto w-full max-w-5xl px-5 py-10 sm:px-8">
+    <div className="mx-auto w-full max-w-6xl px-5 py-8 sm:px-8">
       <Link
         href="/mentors"
         className="text-muted hover:text-ink text-sm font-medium"
@@ -379,20 +384,29 @@ export function MentorDetailView({ mentorId }: { mentorId: string }) {
         ← Volver a las mentoras
       </Link>
 
-      <header className="mt-5 grid gap-6 lg:grid-cols-[1.4fr_0.6fr]">
-        <div>
-          <h1 className="text-ink mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">
-            {mentorDisplayName(mentor)}
-          </h1>
-          <p className="text-muted mt-2 text-base">
-            {mentor.headline ?? "Mentora STEAM"}
-          </p>
+      <header className="mt-5 grid gap-6 lg:grid-cols-[minmax(0,1fr)_18rem]">
+        <div className="border-line rounded-2xl border bg-white p-5 shadow-sm sm:p-6">
+          <div className="flex items-center gap-4">
+            <MentorAvatar
+              name={mentorDisplayName(mentor)}
+              area={mentor.areas[0]?.name}
+              className="sm:size-24 sm:text-3xl"
+            />
+            <div className="min-w-0">
+              <h1 className="text-ink text-2xl font-semibold tracking-tight sm:text-3xl">
+                {mentorDisplayName(mentor)}
+              </h1>
+              <p className="text-brand-700 mt-1 text-base font-semibold">
+                {mentor.headline ?? "Mentora STEAM"}
+              </p>
+            </div>
+          </div>
           <p className="text-muted mt-4 max-w-2xl text-base leading-7 whitespace-pre-line">
             {mentor.bio ?? "Esta mentora todavía no escribió su presentación."}
           </p>
         </div>
 
-        <aside className="border-line h-fit rounded-3xl border bg-white p-5 shadow-sm">
+        <aside className="border-line h-fit rounded-2xl border bg-white p-5 shadow-sm">
           <dl className="grid grid-cols-2 gap-3 text-sm lg:grid-cols-1">
             <div>
               <dt className="text-muted text-xs font-medium">Áreas</dt>
@@ -468,7 +482,7 @@ export function MentorDetailView({ mentorId }: { mentorId: string }) {
       {selectedOffering ? (
         <section
           ref={bookingRef}
-          className="border-line mt-8 scroll-mt-20 rounded-3xl border bg-white p-5 shadow-sm sm:p-6"
+          className="border-line mt-6 scroll-mt-20 rounded-2xl border bg-white p-5 shadow-sm sm:p-6"
         >
           <div>
             <h2 className="text-ink text-xl font-semibold tracking-tight">

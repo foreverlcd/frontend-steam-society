@@ -179,9 +179,9 @@ describe("CatalogView", () => {
 
     expect(await screen.findByText("DR")).toBeTruthy();
     expect(screen.getByText("Ingeniera de software")).toBeTruthy();
-    expect(screen.queryByText(/Bio larga/)).toBeNull();
+    expect(screen.getByText(/Bio larga/)).toHaveClass("line-clamp-2");
     // Three areas on the mentor, only two chips on the card.
-    const list = screen.getByText("Lima, Perú").previousElementSibling;
+    const list = screen.getByText(/Bio larga/).nextElementSibling;
     expect(list?.querySelectorAll("li")).toHaveLength(2);
     expect(screen.queryByText("Robótica")).toBeNull();
   });

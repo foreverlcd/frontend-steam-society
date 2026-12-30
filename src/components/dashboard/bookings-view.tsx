@@ -379,7 +379,7 @@ export function BookingsView() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-3xl px-5 py-8 sm:px-8">
+    <div className="mx-auto w-full max-w-6xl px-5 py-8 sm:px-8">
       <h1 className="text-ink text-3xl font-semibold tracking-tight">
         Mis sesiones
       </h1>
@@ -437,7 +437,7 @@ export function BookingsView() {
         <EmptyGroup group={tab} role={role} />
       ) : null}
 
-      <ul className="mt-5 space-y-4">
+      <ul className="mt-5 grid items-start gap-4 xl:grid-cols-2">
         {shown.map((booking) => (
           <BookingCard
             key={booking.id}
